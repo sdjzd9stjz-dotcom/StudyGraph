@@ -39,6 +39,7 @@ for (const target of targets) {
       const hasSnapshot = typeof claim.spanText === 'string' && claim.spanText.length > 0
       const verdict = classifyClaim({
         name: claim.name,
+        textLayer: claim.textLayer,
         definition: claim.definition,
         quote: claim.quote,
         spanText: claim.spanText ?? '',
