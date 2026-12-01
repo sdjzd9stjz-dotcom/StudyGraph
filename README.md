@@ -22,8 +22,10 @@ https://github.com/user-attachments/assets/eb32aac2-2529-4190-a0ff-404f53d9d2c4
 
 ## 当前状态
 
-**本地构建版本 0.25.14** · 已发布的 Windows 桌面版 0.25.11 · [下载安装包（64 位）](https://github.com/sdjzd9stjz-dotcom/StudyGraph/releases/download/v0.25.11/StudyGraph-Setup-0.25.11.exe) · [发布说明与 SHA-256](https://github.com/sdjzd9stjz-dotcom/StudyGraph/releases/tag/v0.25.11)
+**Windows 桌面版 0.25.16** · [下载安装包（64 位）](https://github.com/sdjzd9stjz-dotcom/StudyGraph/releases/download/v0.25.16/StudyGraph-Setup-0.25.16.exe) · [发布说明与 SHA-256](https://github.com/sdjzd9stjz-dotcom/StudyGraph/releases/tag/v0.25.16)
 
+- **按分支整理画布。** 点击「一键整理」，父节点会居中对齐自己的子节点，不同分支之间留出更多空白。节点之间用加粗的贝塞尔曲线连接，便于沿线查看上下游。
+- **边操作边查教程。** 上传课件、配置节点或复习时，可以直接在当前操作旁查看对应说明；完整手册仍可从首页打开。
 - **按任务选择模型。** 在画布助手、卡片追问和自动命名对话框中直接选模型。在卡片参数区设置节点运行模型和推理强度，追问可单独设置。
 - **扫描教材按全本识别。** 纯图片 PDF 勾选 OCR 后逐页处理。正文中的性质、判据和公式说明都可生成待复核知识卡，引用保留实际识别到的字。旧画布若提示漏页，依次重跑「课件 → 切片 → 概念」即可。
 - **扫描件支持组合标题。** 「直纹面与直母线」这类卡名允许概括引文中的多个术语。旧版因完整卡名匹配而被拦的扫描候选，直接再次拆卡即可按原切片重新核对，全程在本机完成。
