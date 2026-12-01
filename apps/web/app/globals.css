@@ -83,6 +83,20 @@
 }
 
 /* 选中态要能压过组线的行内颜色，但保留虚线节奏以区分引用与依赖。 */
+/*
+  连线（用户 2026-11-30：换回曲线，并「稍微加一下粗细，改一点东西让它更美观」）。
+  线宽由 CanvasWorkbench 的 defaultEdgeOptions 设成 2；这里补两处细节：
+    · 圆头端点：2px 的线在拐弯和端点处用方头会显得生硬
+    · 悬停变深：线更粗之后更容易被误点，给一点"我要选中它了"的提前反馈
+*/
+.react-flow__edge-path {
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.12s ease;
+}
+.react-flow__edge.selectable:hover .react-flow__edge-path {
+  stroke: #64748b;
+}
 .react-flow__edge.selected .react-flow__edge-path,
 .react-flow__edge:focus-visible .react-flow__edge-path {
   stroke: #0369a1 !important;

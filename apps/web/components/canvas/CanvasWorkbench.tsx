@@ -6,7 +6,6 @@ import { MathText } from '../MathText'
 import {
   Background,
   BackgroundVariant,
-  MarkerType,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
@@ -1791,18 +1790,19 @@ function Inner({
             }}
             fitView
             /**
-             * 连线样式（用户 2026-11-30：「我希望做到可以让整体看上去像思维导图」）。
+             * 连线样式（用户 2026-11-30 两轮反馈后的最终形态）。
              *
-             * 思维导图的观感由三件事撑起来，缺一件就会退回"流程图画布"：
-             *   1. **光滑曲线**（不是折线直角）—— 从父节点分叉出去要像树枝
-             *   2. **箭头**—— 一眼看出上下游方向，不必去读节点内容
-             *   3. 淡一点的颜色 + 细一点 —— 连线是背景，节点才是主角
-             * 组引用线在 groupLinkEdges 里单独指定了虚线，这里不覆盖它。
+             * 第一轮需求是"像思维导图"，我换成了 smoothstep 折线 + 箭头；
+             * 实际看图折角太生硬、箭头抢视线，用户要求**换回曲线**。
+             * 最终保留曲线，只把线加粗一点、颜色换成更沉稳的 slate，
+             * 并把选中态交给全局 CSS（globals.css 的 .react-flow__edge.selected）。
+             *
+             * 不要再往这里加箭头或改成 smoothstep —— 已经试过并被否决。
+             * 组引用线（groupLinkEdges）自带虚线样式，这里不覆盖它的 strokeDasharray。
              */
             defaultEdgeOptions={{
-              type: 'smoothstep',
-              style: { stroke: '#94a3b8', strokeWidth: 1.4 },
-              markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: '#94a3b8' },
+              type: 'default',
+              style: { stroke: '#94a3b8', strokeWidth: 2 },
             }}
             minZoom={0.25}
             maxZoom={2}
