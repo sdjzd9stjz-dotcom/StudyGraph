@@ -1,3 +1,4 @@
+import { NODE_LABELS } from '../../../packages/contracts/src/node-types.ts'
 import type { NodeType } from '../../../packages/contracts/src/client'
 
 /**
@@ -13,31 +14,31 @@ export const PRIMARY_NODES: Array<{
   hint: string
   color: string
 }> = [
-  { type: 'SOURCE', label: '课件', hint: '上传 PPTX 或 PDF', color: '#0ea5e9' },
-  { type: 'CHUNK', label: '切片', hint: '本地按页和字数切分课件', color: '#8b5cf6' },
-  { type: 'EXTRACT', label: '概念', hint: '从原文里抽出知识点', color: '#f59e0b' },
-  { type: 'CARD', label: '知识卡', hint: '每条概念一张可溯源的卡', color: '#10b981' },
-  { type: 'PREREQ', label: '先修', hint: '推断知识之间的先后关系', color: '#ec4899' },
-  { type: 'REVIEW', label: '复习', hint: '按记忆强度安排复习', color: '#6366f1' },
+  { type: 'SOURCE', label: NODE_LABELS.SOURCE, hint: '上传 PPTX 或 PDF', color: '#0ea5e9' },
+  { type: 'CHUNK', label: NODE_LABELS.CHUNK, hint: '本地按页和字数切分课件', color: '#8b5cf6' },
+  { type: 'EXTRACT', label: NODE_LABELS.EXTRACT, hint: '从原文里抽出知识点', color: '#f59e0b' },
+  { type: 'CARD', label: NODE_LABELS.CARD, hint: '每条概念一张可溯源的卡', color: '#10b981' },
+  { type: 'PREREQ', label: NODE_LABELS.PREREQ, hint: '推断知识之间的先后关系', color: '#ec4899' },
+  { type: 'REVIEW', label: NODE_LABELS.REVIEW, hint: '按记忆强度安排复习', color: '#6366f1' },
   // 第四批：让画布成为知识网络（而非工作流）
-  { type: 'DEEPEN', label: '深入理解', hint: '从知识卡与题目里提炼核心观点', color: '#d946ef' },
-  { type: 'LECTURE', label: '导出讲义', hint: '汇总多个节点的问答，生成 PDF 讲义', color: '#0f766e' },
+  { type: 'DEEPEN', label: NODE_LABELS.DEEPEN, hint: '从知识卡与题目里提炼核心观点', color: '#d946ef' },
+  { type: 'LECTURE', label: NODE_LABELS.LECTURE, hint: '汇总多个节点的问答，生成 PDF 讲义', color: '#0f766e' },
 ]
 
 export const PRIMARY_TYPES = new Set<NodeType>(PRIMARY_NODES.map((node) => node.type))
 
 export const ADVANCED_NODES: Array<{ type: NodeType; label: string; hint: string }> = [
-  { type: 'QUIZ', label: '出题', hint: '生成练习题' },
-  { type: 'GRADE', label: '判分', hint: '自动判分' },
-  { type: 'GATE', label: '人工闸门', hint: '人工确认后再继续' },
-  { type: 'PROBE', label: '题型识别', hint: '判断题目考什么' },
-  { type: 'METHOD', label: '解法抽取', hint: '把例题提炼成方法' },
-  { type: 'SOLVE', label: '分步解法', hint: '带提示与理由的步骤链' },
-  { type: 'DIAGNOSE', label: '错因归因', hint: '分析为什么错' },
-  { type: 'VARIANT', label: '变式', hint: '沿维度生成变式题' },
-  { type: 'DISTRACTOR', label: '干扰项', hint: '生成有诊断性的错误选项' },
-  { type: 'CHECK', label: '质量闸门', hint: '出题后三检' },
-  { type: 'PAPER', label: '组卷', hint: '按规则拼成一张卷' },
+  { type: 'QUIZ', label: NODE_LABELS.QUIZ, hint: '生成练习题' },
+  { type: 'GRADE', label: NODE_LABELS.GRADE, hint: '自动判分' },
+  { type: 'GATE', label: NODE_LABELS.GATE, hint: '人工确认后再继续' },
+  { type: 'PROBE', label: NODE_LABELS.PROBE, hint: '判断题目考什么' },
+  { type: 'METHOD', label: NODE_LABELS.METHOD, hint: '把例题提炼成方法' },
+  { type: 'SOLVE', label: NODE_LABELS.SOLVE, hint: '带提示与理由的步骤链' },
+  { type: 'DIAGNOSE', label: NODE_LABELS.DIAGNOSE, hint: '分析为什么错' },
+  { type: 'VARIANT', label: NODE_LABELS.VARIANT, hint: '沿维度生成变式题' },
+  { type: 'DISTRACTOR', label: NODE_LABELS.DISTRACTOR, hint: '生成有诊断性的错误选项' },
+  { type: 'CHECK', label: NODE_LABELS.CHECK, hint: '出题后三检' },
+  { type: 'PAPER', label: NODE_LABELS.PAPER, hint: '按规则拼成一张卷' },
 ]
 
 export const nodeColor = (type: string): string =>

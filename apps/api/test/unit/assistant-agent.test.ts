@@ -86,9 +86,14 @@ function makePrisma(seed?: {
 
   const prisma = {
     node: {
-      findMany: async ({ where, orderBy, select }: any) => {
+      findMany: async ({ where, orderBy, take, select }: any) => {
         let rows = nodes.filter((node) => (where?.canvasId ? node.canvasId === where.canvasId : true))
         if (where?.id?.in) rows = rows.filter((node) => where.id.in.includes(node.id))
+        if (where?.id?.gt) rows = rows.filter(n => n.id > where.id.gt)
+        if (where?.OR) rows = rows.filter(n => where.OR.some((clause: any) => clause.title?.in?.includes(n.title)
+          || (clause.title === null && n.title === null && clause.type.in.includes(n.type))))
+        if (orderBy?.id === 'asc') rows = [...rows].sort((a, b) => a.id < b.id ? -1 : 1)
+        if (take) rows = rows.slice(0, take)
         if (orderBy?.createdAt === 'asc') rows = [...rows].sort((a, b) => a.createdAt - b.createdAt)
         return rows.map((row) => pick(row, select))
       },
@@ -568,4 +573,56 @@ test('unpack_group：没人引用时直接解组，成员节点保留', async ()
   assert.equal(outcome.result.ok, true)
   assert.equal(state.groups.length, 0)
   assert.equal(state.nodes.length, 2, '解组绝不能删节点')
+})
+
+test('大画布清单每页保留完整记录，末页、已删除的游标都能继续读取', async () => {
+  const nodes = Array.from({ length: 91 }, (_, index) => ({
+    id: `card-${String(index).padStart(3, '0')}`, title: '高数\\"\n'.repeat(28) + index,
+  }))
+  const { prisma, state } = makePrisma({ nodes })
+  const ids: string[] = []
+  let after: string | null = null
+  do {
+    const args: Record<string, unknown> = { section: 'nodes' }
+    if (after) args.after = after
+    const { result } = await executeCanvasTool(depsOf(prisma), 'list_canvas', JSON.stringify(args))
+    assert.ok(JSON.stringify(result).length <= 4000)
+    const rows = result.nodes as { id: string; title: string }[]
+    assert.ok(rows.length)
+    for (const row of rows) assert.equal(row.title, nodes.find(n => n.id === row.id)?.title)
+    ids.push(...rows.map(n => n.id))
+    after = result.nextNodesAfter as string | null
+    if (after) state.nodes.splice(state.nodes.findIndex(n => n.id === after), 1)
+  } while (after)
+  assert.deepEqual(ids, nodes.map(n => n.id))
+})
+
+test('快照超限后按五个标题一次找回端点，保留同名候选，只补当前画布缺少的线', async () => {
+  const chain = [ ['SOURCE','资料'], ['CHUNK','切片'], ['EXTRACT','概念抽取'], ['CARD','知识卡甲'], ['REVIEW','复习任务'] ]
+  const targets = chain.map(([type, title], i) => ({ id: `target-${i}`, type, title, posX: (i+1)*100 }))
+  const { prisma, state, prismaEdge } = makePrisma({ nodes: [
+    ...Array.from({length: 180}, (_, i) => ({title: '前置材料'.repeat(32) + i})), ...targets,
+    {id:'duplicate', type:'CHUNK', title:'切片',posX: -500}, {id:'other', canvasId:'other', type:'SOURCE', title:'资料'},
+  ] })
+  await prismaEdge('target-0', 'target-1')
+  let round = 0
+  const gateway = { chatWithTools: async ({messages}: any) => {
+    round++
+    const tools = messages.filter((m: any) => m.role === 'tool').map((m: any) => JSON.parse(m.content))
+    const calls = []
+    if (round === 1) {
+      assert.doesNotMatch(messages.find((m: any) => m.content.startsWith('当前画布材料')).content, /id=target-4/)
+      calls.push({id:'names', name:'list_canvas', arguments:JSON.stringify({titles: targets.map(n => n.title)})})
+    } else if (round === 2) {
+      const rows = tools[0].nodes as {id:string;title:string;pos:{x:number}}[]
+      assert.equal(rows.filter(n => n.title === '切片').length, 2)
+      assert.ok(!rows.some(n => n.id === 'other'))
+      const ids = targets.map(t => rows.find(n => n.title === t.title && n.pos.x > 0)!.id)
+      ids.slice(1).forEach((to, i) => calls.push({id:'edge'+i,name:'create_edge',arguments:JSON.stringify({fromNodeId:ids[i],toNodeId:to})}))
+    } else assert.ok(tools.every((t: any) => t.ok))
+    return {content: calls.length ? '' : '已补三条线',toolCalls:calls,provider:'test',modelVersion:'test',usage:{tokensIn:1,tokensOut:1,cachedTokens:0}}
+  } }
+  const result = await runCanvasAgent(gateway as never, depsOf(prisma), {message:'用右侧的切片，把这五个节点依次连好',history:[]})
+  assert.equal(result.changes.length, 3)
+  assert.deepEqual(state.edges.map(e => [e.fromNodeId,e.toNodeId]),targets.slice(1).map((n,i) => [targets[i]!.id,n.id]))
 })

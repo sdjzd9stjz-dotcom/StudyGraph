@@ -22,8 +22,9 @@ https://github.com/user-attachments/assets/eb32aac2-2529-4190-a0ff-404f53d9d2c4
 
 ## 当前状态
 
-**Windows 桌面版 0.25.16** · [下载安装包（64 位）](https://github.com/sdjzd9stjz-dotcom/StudyGraph/releases/download/v0.25.16/StudyGraph-Setup-0.25.16.exe) · [发布说明与 SHA-256](https://github.com/sdjzd9stjz-dotcom/StudyGraph/releases/tag/v0.25.16)
+**Windows 桌面版 0.25.17** · [下载安装包（64 位）](https://github.com/sdjzd9stjz-dotcom/StudyGraph/releases/download/v0.25.17/StudyGraph-Setup-0.25.17.exe) · [发布说明与 SHA-256](https://github.com/sdjzd9stjz-dotcom/StudyGraph/releases/tag/v0.25.17)
 
+- **让助手按标题补线。** 在底部对话中写出节点标题和连线方向。即使画布很大，助手也可以按标题查找节点，核对已有连线，只补缺少的线。遇到同名节点时，可用位置或相邻节点指明目标。
 - **按分支整理画布。** 点击「一键整理」，父节点会居中对齐自己的子节点，不同分支之间留出更多空白。节点之间用加粗的贝塞尔曲线连接，便于沿线查看上下游。
 - **边操作边查教程。** 上传课件、配置节点或复习时，可以直接在当前操作旁查看对应说明；完整手册仍可从首页打开。
 - **按任务选择模型。** 在画布助手、卡片追问和自动命名对话框中直接选模型。在卡片参数区设置节点运行模型和推理强度，追问可单独设置。

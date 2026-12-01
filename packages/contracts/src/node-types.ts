@@ -60,3 +60,26 @@ export const NODE_BATCH: Readonly<Record<NodeType, 1 | 2 | 3 | 4>> = {
 export function isNodeType(value: string): value is NodeType {
   return (NODE_TYPES as readonly string[]).includes(value)
 }
+
+/** 未命名节点在画布和助手查询中使用相同的名称。 */
+export const NODE_LABELS: Readonly<Record<NodeType, string>> = {
+  SOURCE: '课件',
+  CHUNK: '切片',
+  EXTRACT: '概念',
+  CARD: '知识卡',
+  PREREQ: '先修',
+  REVIEW: '复习',
+  DEEPEN: '深入理解',
+  LECTURE: '导出讲义',
+  QUIZ: '出题',
+  GRADE: '判分',
+  GATE: '人工闸门',
+  PROBE: '题型识别',
+  METHOD: '解法抽取',
+  SOLVE: '分步解法',
+  DIAGNOSE: '错因归因',
+  VARIANT: '变式',
+  DISTRACTOR: '干扰项',
+  CHECK: '质量闸门',
+  PAPER: '组卷',
+}

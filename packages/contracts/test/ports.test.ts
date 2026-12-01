@@ -12,7 +12,7 @@ function enumValues(source: string, name: string): string[] {
   const match = new RegExp(`enum\\s+${name}\\s*\\{([\\s\\S]*?)\\}`).exec(source)
   if (!match?.[1]) throw new Error(`schema.prisma 中找不到 enum ${name}`)
   return match[1]
-    .split('\n')
+    .split(/\r?\n/)
     .map((line) => line.replace(/\/\/.*$/, '').trim())
     .filter((line) => line.length > 0)
 }

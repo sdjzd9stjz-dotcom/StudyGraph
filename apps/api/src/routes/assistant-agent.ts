@@ -1,3 +1,4 @@
+import { canvasListParameters, listCanvasPage } from './canvas-inventory.ts'
 import { NODE_TYPES, defaultPortName, estimateCardSize, isNodeType, validateConnection } from '../../../../packages/contracts/src/index.ts'
 import type { NodeType } from '../../../../packages/contracts/src/index.ts'
 import type { PrismaClient } from '../../../../packages/db/src/index.ts'
@@ -30,8 +31,8 @@ const OUTPUT_LIMIT = 6000
 export const CANVAS_TOOLS: readonly ToolSpec[] = [
   {
     name: 'list_canvas',
-    description: '查看当前画布的全部节点与连线（含节点 id、类型、标题、状态）。改动前后都可以调用。',
-    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    description: '分页读取当前画布的节点和连线。缺节点 ID 时用 query 按标题查，遇到同名可用坐标、类型及相邻连线区分。返回的非空游标表示还有下一页。',
+    parameters: canvasListParameters,
   },
   {
     name: 'split_cards',
@@ -248,30 +249,8 @@ export async function executeCanvasTool(
   if (!args) return fail(`参数不是合法的 JSON 对象：${rawArgs.slice(0, 120)}`)
 
   switch (name) {
-    case 'list_canvas': {
-      const [nodes, edges] = await Promise.all([
-        deps.prisma.node.findMany({
-          where: { canvasId: deps.canvasId },
-          orderBy: { createdAt: 'asc' },
-          select: { id: true, type: true, title: true, status: true, posX: true, posY: true },
-        }),
-        deps.prisma.edge.findMany({
-          where: { canvasId: deps.canvasId },
-          orderBy: { createdAt: 'asc' },
-          select: { id: true, fromNodeId: true, toNodeId: true },
-        }),
-      ])
-      return ok({
-        nodes: nodes.map((node) => ({
-          id: node.id,
-          type: node.type,
-          title: node.title ?? node.type,
-          status: node.status,
-          pos: { x: node.posX, y: node.posY },
-        })),
-        edges: edges.map((edge) => ({ id: edge.id, from: edge.fromNodeId, to: edge.toNodeId })),
-      })
-    }
+    case 'list_canvas':
+      return { result: await listCanvasPage(deps.prisma, deps.canvasId, args, TOOL_RESULT_LIMIT) }
 
     case 'split_cards': {
       const extractNodeId = stringArg(args, 'extractNodeId')
@@ -294,7 +273,7 @@ export async function executeCanvasTool(
           ...outcome.report,
           primaryReasons: outcome.report.primaryReasons.slice(0, 12).map(({ reason, count }) => ({ reason: reason.slice(0, 70), count })),
           otherBlocked: outcome.report.primaryReasons.slice(12).reduce((sum, group) => sum + group.count, 0),
-          concepts: outcome.created.slice(0, 5).map(node => Array.from(node.conceptName).slice(0, 45).join('')),
+          createdNodes: outcome.created.slice(0, 5).map(node => ({ id: node.id, title: Array.from(node.title).slice(0, 45).join('') })),
           note: '原因按每条的首项计数，样例最多五个。右键抽取节点可查看完整拆分明细。拆分只处理已抽取条目，全文证明覆盖情况需另行核对。',
         },
         ...(outcome.created.length > 0
@@ -824,9 +803,16 @@ export async function buildCanvasContext(deps: AgentDeps): Promise<CanvasContext
     if (talkBlock) conversations.push(talkBlock)
   }
 
-  const edgeLines = edges.map(
-    (edge) => `- ${nameOf.get(edge.fromNodeId) ?? edge.fromNodeId} → ${nameOf.get(edge.toNodeId) ?? edge.toNodeId}`,
-  )
+  // 密集画布的连线数量可能远多于节点；保留整行，并把遗漏的边交给可分页的清单。
+  const edgeLines: string[] = []
+  let edgeBudget = 2400
+  for (const edge of edges) {
+    const line = `- ${nameOf.get(edge.fromNodeId) ?? edge.fromNodeId} → ${nameOf.get(edge.toNodeId) ?? edge.toNodeId}（${edge.fromNodeId} → ${edge.toNodeId}）`
+    if (line.length + 1 > edgeBudget) break
+    edgeLines.push(line)
+    edgeBudget -= line.length + 1
+  }
+  if (edgeLines.length < edges.length) edgeLines.push(`另有 ${edges.length - edgeLines.length} 条连线，可用 list_canvas 的 edges 分页或按 nodeId 查。`)
 
   return {
     materials:
@@ -835,7 +821,7 @@ export async function buildCanvasContext(deps: AgentDeps): Promise<CanvasContext
     activity:
       `节点状态（共 ${nodes.length} 个节点）：\n${statuses.join('\n')}\n` +
       (conversations.length ? conversations.join('\n') + '\n' : '') +
-      (truncated > 0 ? `\n（有 ${truncated} 个节点的内容因长度被截断；需要细节时调 read_node_output 读全文）` : ''),
+      (truncated > 0 ? `\n（有 ${truncated} 个节点的内容因长度被截断；缺少 ID 时用 list_canvas 的 query 查标题，拿到 ID 后可调 read_node_output 看产出）` : ''),
     nodeCount: nodes.length,
     truncated,
   }
@@ -850,7 +836,7 @@ const SYSTEM_RULES = [
   '  问到画布之外的知识，就用你本身的知识正常回答，但要说明"这部分不在画布内容里"。不要拒答，不要只回"画布上没有"。',
   '· **操作画布**：通过工具建节点、连线、改提示词、整理布局。',
   '',
-  '下面「当前画布」里已经包含**每个节点的产出内容与最近对话**，是你回答画布问题的首要依据；',
+  '下面「当前画布」给出预算内的节点产出、近期对话和连线；大画布的余项可查工具。',
   '内容被标注截断时，再调 read_node_output 读全文。',
   '',
   '规则（按重要性排序）：',
@@ -870,7 +856,7 @@ const SYSTEM_RULES = [
   '  用户确认后，让他点画布上的「解组」按钮（那是唯一能强制执行解组的入口）。',
   '4g-3. 组不能执行、不能连线；它只是"这几个节点的产物一起看"。别把组当成节点。',
   '5. **永远不要执行节点**（不要假装运行）——运行只能由用户点节点上的 ▶。',
-  '6. 不许编造 id：只用 list_canvas / 上面状态里给出的 id。工具报错就照错误信息修正，不要重试同样的参数。',
+  '6. 只用当前画布或工具返回的真实 ID。补线时只知道标题、清单被截断、或先前的对话说缺 ID，都要先调用 list_canvas 按 query 查标题；已知多个完整标题用 titles 一次查齐。还有结果时保留查询条件续页。同名先按类型、坐标、相邻连线辨认，仍有歧义再让用户选。确认两端后同轮调用各条 create_edge 补线，只汇报工具确认的改动。',
   '7. 回复用中文，简短、具体。',
 ].join('\n')
 
@@ -949,16 +935,14 @@ export async function runCanvasAgent(
       messages.push({
         role: 'tool',
         toolCallId: call.id,
-        content: JSON.stringify(outcome.result).slice(0, TOOL_RESULT_LIMIT),
+        // 清单已经按完整记录分页；一个较长的标题也必须携带完整的 ID 和游标。
+        content: call.name === 'list_canvas' || call.name === 'split_cards' ? JSON.stringify(outcome.result) : JSON.stringify(outcome.result).slice(0, TOOL_RESULT_LIMIT),
       })
     }
   }
 
   return {
-    reply:
-      lastText.length > 0
-        ? lastText
-        : `这一轮工具调用达到上限（${MAX_TOOL_ROUNDS} 次），先停在这里。已经改动 ${changes.length} 处，你可以让我继续。`,
+    reply: `本轮达到工具调用轮数上限。${summarizeChanges(changes)}`,
     changes,
     model,
     rounds: MAX_TOOL_ROUNDS,
