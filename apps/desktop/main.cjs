@@ -219,6 +219,11 @@ async function boot() {
  * 而 Chromium 本来就在包里 —— printToPDF 的排版就是浏览器排版。
  * HTML 先落临时文件再 loadFile：data: URL 有长度上限，长讲义会被截断。
  */
+// 桌面版每次启动使用新的端口，首次使用记录需要跨端口、跨版本保留。
+const introMarker = () => path.join(app.getPath('userData'), 'intro-dismissed')
+ipcMain.handle('studygraph:intro-seen', () => fs.existsSync(introMarker()))
+ipcMain.handle('studygraph:intro-finish', () => fs.promises.writeFile(introMarker(), '1'))
+
 ipcMain.handle('studygraph:save-pdf', async (_event, html, suggestedName) => {
   const source = typeof html === 'string' ? html : ''
   if (source.trim().length === 0) return { ok: false, error: '讲义内容为空' }

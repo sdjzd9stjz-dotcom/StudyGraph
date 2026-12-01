@@ -27,7 +27,7 @@ test('OCR 输出收拾：中文之间的空格要去掉，中英之间的保留'
 })
 
 /** 造一份"纯图片 PDF"：整页是一张位图，没有任何文字层 */
-function buildImageOnlyPdf(text: string): Buffer {
+function buildImageOnlyPdf(text: string, blankPages = 0): Buffer {
   const W = 900
   const H = 240
   const canvas = createCanvas(W, H)
@@ -57,7 +57,7 @@ function buildImageOnlyPdf(text: string): Buffer {
 
   const bodies: Record<number, Buffer> = {
     1: Buffer.from('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'),
-    2: Buffer.from('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'),
+    2: Buffer.from(`2 0 obj\n<< /Type /Pages /Kids [${Array.from({ length: blankPages }, (_, i) => `${i + 6} 0 R`).join(' ')} 3 0 R] /Count ${blankPages + 1} >>\nendobj\n`),
     3: Buffer.from(
       `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n`,
     ),
@@ -65,11 +65,15 @@ function buildImageOnlyPdf(text: string): Buffer {
     5: Buffer.from(`5 0 obj\n<< /Length 44 >>\nstream\nq ${W} 0 0 ${H} 0 0 cm /Im0 Do Q\nendstream\nendobj\n`),
   }
 
+  for (let i = 6; i < 6 + blankPages; i++) {
+    bodies[i] = Buffer.from(`${i} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 40 40] /Resources << >> >>\nendobj\n`)
+  }
+  const numbers = Object.keys(bodies).map(Number)
   // 逐个写对象并记下真实偏移，最后写 xref —— 偏移错一位 PDF 就打不开
   const parts: Buffer[] = [Buffer.from('%PDF-1.4\n')]
   let cursor = parts[0]!.length
   const offsets: Record<number, number> = {}
-  for (const number of [1, 2, 3, 4, 5]) {
+  for (const number of numbers) {
     offsets[number] = cursor
     parts.push(bodies[number]!)
     cursor += bodies[number]!.length
@@ -77,24 +81,25 @@ function buildImageOnlyPdf(text: string): Buffer {
 
   parts.push(
     Buffer.from(
-      `xref\n0 6\n0000000000 65535 f \n` +
-        [1, 2, 3, 4, 5].map((n) => `${String(offsets[n]).padStart(10, '0')} 00000 n \n`).join('') +
-        `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${cursor}\n%%EOF\n`,
+      `xref\n0 ${numbers.length + 1}\n0000000000 65535 f \n` +
+        numbers.map((n) => `${String(offsets[n]).padStart(10, '0')} 00000 n \n`).join('') +
+        `trailer\n<< /Size ${numbers.length + 1} /Root 1 0 R >>\nstartxref\n${cursor}\n%%EOF\n`,
     ),
   )
   return Buffer.concat(parts)
 }
 
-test('纯图片 PDF：能识别出页面上的文字', async () => {
-  const pdf = buildImageOnlyPdf('导数与微分 2026')
+test('纯图片 PDF：识别第 61 页并保留前面空页的页码', async () => {
+  const pdf = buildImageOnlyPdf('导数与微分 2026', 60)
   const outcome = await ocrPdf(pdf)
 
-  assert.equal(outcome.pages.length, 1, '一页的 PDF 应该识别出一页')
-  const text = outcome.pages[0]!.text
+  assert.deepEqual(outcome.pages.map(p => p.page), Array.from({ length: 61 }, (_, i) => i + 1))
+  assert.equal(outcome.skippedPages, 0)
+  const text = outcome.pages[60]!.text
   assert.ok(text.length > 0, 'OCR 没有返回任何文字')
 
   // 中文识别可能有个别错字（这很正常），但数字与「导数」这种高频词应该认得出来
   assert.ok(/2026/.test(text), `没识别出 2026，实际：${JSON.stringify(text)}`)
   assert.ok(text.includes('导数'), `没识别出「导数」，实际：${JSON.stringify(text)}`)
-  assert.ok(outcome.confidence > 50, `置信度偏低：${outcome.confidence}`)
+  assert.ok(outcome.pages.slice(0, 60).every(p => !p.text.trim()))
 })

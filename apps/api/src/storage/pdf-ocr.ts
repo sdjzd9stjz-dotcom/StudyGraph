@@ -20,9 +20,6 @@ import type { StoredPageText } from './page-text.ts'
  * 语言包必须本地带（chi_sim + eng，约 31MB），否则没网的电脑上第一次用就失败。
  */
 
-/** 一次最多识别多少页：OCR 单页约 1–3 秒，几百页会让人以为程序卡死 */
-const MAX_OCR_PAGES = 60
-
 /** 渲染倍率：2 倍 A4 约 150 DPI，是 OCR 精度与耗时的平衡点 */
 const RENDER_SCALE = 2
 
@@ -79,17 +76,12 @@ function resolveLangDir(): string {
 
 export interface OcrOutcome {
   readonly pages: StoredPageText[]
-  /** 被截断的页数（超过上限没识别） */
+  /** 供旧产物与新版共用，完整识别后为 0。 */
   readonly skippedPages: number
   /** 识别引擎给出的平均置信度（0–100） */
   readonly confidence: number
 }
 
-/**
- * 把 PDF 每页渲染成图再交给 OCR。
- *
- * 不并行：tesseract 的 worker 本身就是多线程的，再并发只会抢 CPU 让整体更慢。
- */
 /**
  * 把 pdfjs 的 worker 钉在本机文件上。
  *
@@ -132,7 +124,6 @@ export async function ocrPdf(buffer: Buffer): Promise<OcrOutcome> {
   const langDir = resolveLangDir()
   await pinPdfWorker()
   const pages: StoredPageText[] = []
-  let skippedPages = 0
   let confidenceSum = 0
   let confidenceCount = 0
 
@@ -146,20 +137,18 @@ export async function ocrPdf(buffer: Buffer): Promise<OcrOutcome> {
 
   try {
     const document = await pdf(buffer, { scale: RENDER_SCALE })
-    let pageNumber = 0
-    for await (const image of document) {
-      pageNumber += 1
-      if (pageNumber > MAX_OCR_PAGES) {
-        skippedPages += 1
-        continue
+    try {
+      // 请求的小节可能在书末；按 PDF 页码逐页识别，单次只保留一张位图。
+      for (let page = 1; page <= document.length; page++) {
+        const { data } = await worker.recognize(await document.getPage(page))
+        if (typeof data.confidence === 'number') {
+          confidenceSum += data.confidence
+          confidenceCount++
+        }
+        pages.push({ page, region: 'PAGE', text: normalizeOcrText(data.text) })
       }
-      const { data } = await worker.recognize(image)
-      const text = normalizeOcrText(data.text)
-      if (typeof data.confidence === 'number') {
-        confidenceSum += data.confidence
-        confidenceCount += 1
-      }
-      pages.push({ page: pageNumber, region: 'PAGE', text })
+    } finally {
+      await document.destroy()
     }
   } finally {
     await worker.terminate()
@@ -167,7 +156,7 @@ export async function ocrPdf(buffer: Buffer): Promise<OcrOutcome> {
 
   return {
     pages,
-    skippedPages,
+    skippedPages: 0,
     confidence: confidenceCount > 0 ? Math.round(confidenceSum / confidenceCount) : 0,
   }
 }

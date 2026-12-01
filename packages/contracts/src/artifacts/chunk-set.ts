@@ -16,6 +16,7 @@ export const chunkSchema = z.object({
 export type Chunk = z.infer<typeof chunkSchema>
 
 export const chunkSetSchema = z.object({
+  textLayer: z.enum(['OCR', 'NATIVE']).optional(),
   sourceId: z.string().min(1),
   chunks: z.array(chunkSchema).min(1),
 })

@@ -1,5 +1,6 @@
 'use client'
 
+import { GuideButton } from '../GuideHelp'
 import { ModelControls } from './CanvasAiConfig'
 
 import { MathText } from '../MathText'
@@ -59,6 +60,7 @@ export function GroupCreateDialog({ memberCount, outside, onCancel, onConfirm }:
         style={{ background: '#fff', borderRadius: 12, padding: 20, width: 430, maxWidth: 'calc(100vw - 32px)', boxShadow: '0 20px 50px rgba(15,23,42,0.25)' }}
       >
         <h2 style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px' }}>打包成组</h2>
+        <GuideButton topic="groups" label="分组说明" />
         <p style={{ fontSize: 12, color: '#64748b', margin: '0 0 10px' }}>
           已选 {memberCount} 个节点。组的左上角会定在所选节点的左上侧。
         </p>

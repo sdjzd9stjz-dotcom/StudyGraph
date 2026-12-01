@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto'
 
 import { conceptClaimsSchema } from '../../../../../packages/contracts/src/index.ts'
 import type { ChunkSet, ConceptClaims } from '../../../../../packages/contracts/src/index.ts'
+import { checkedTextLayer, readSourceLayer } from '../../storage/source-layer.ts'
+import { locateOcrQuote } from '../../spans/ocr-quote.ts'
 import { CLASSIFIER_VERSION, classifyClaim } from '../../spans/claim-support.ts'
 import type { ClaimVerdict } from '../../spans/claim-support.ts'
 import { composeSystemPrompt, HARD_RULE_SUMMARY } from '../skills.ts'
@@ -49,7 +51,17 @@ const EVIDENCE_EXAMPLES = [
   '同一页出现页眉、目录、证明和定义时，逐句核对概念所在的片段编号。不能因为标题包含术语，就借用证明中另一个对象的性质作为这个术语的定义。',
 ].join('\n')
 
-export const EXTRACT_PROMPT_VERSION = createHash('sha256').update(SYSTEM_PROMPT + '\n' + EVIDENCE_EXAMPLES).digest('hex').slice(0, 12)
+const OCR_PROMPT = [
+  '你从教材扫描页的 OCR 文本提取待复核知识卡。只使用给定片段，遵守用户限定的章节和主题。',
+  '保留有依据的术语、定义、几何性质、判据、变换及适用条件。段落可以有断行、空格和个别错字；只要有一段可辨认的正文说明，就可作为候选。',
+  '用户指定小节时，可结合正文中的节标题、连续公式编号和上下文辨认所属小节。目录只用于定位，不据此出卡。',
+  'name 用术语；definition 用简明的话说明可辨认的内容，可以整理断行、纠正明显错字，无需套用“某某是指”。模糊的公式、数值和结论不要补写。',
+  'name 可以并列正文中的术语，也可以概括它们的性质。若 definition 标注具体公式编号，quote 应包含该编号和相关说明。',
+  'quote 直接复制本片段内一段最短但有实质内容的连续 OCR 文字，保留原字和数学符号。目录、孤立的标题和只有术语的清单不能单独作为依据。',
+  '只返回 JSON：{"claims":[{"chunk":0,"name":"…","definition":"…","quote":"…"}]}。chunk 用本批片段编号。没有切题且可辨认的依据时返回空数组。',
+].join('\n')
+
+export const EXTRACT_PROMPT_VERSION = createHash('sha256').update([SYSTEM_PROMPT, OCR_PROMPT, EVIDENCE_EXAMPLES, CLASSIFIER_VERSION].join('\n')).digest('hex').slice(0, 12)
 
 interface ExtractParams {
   /** 每批送多少个 chunk（默认 15） */
@@ -99,9 +111,12 @@ export const extractExecutor: NodeExecutor<ExtractParams> = {
     let cachedTokens = 0
     const usageRecords = new Map<string, { provider: string; model: string; tokensIn: number; tokensOut: number; cachedTokens: number; cacheUsageComplete: boolean }>()
 
-    const basePrompt = composeSystemPrompt(HARD_RULE_SUMMARY, ctx.skills, SYSTEM_PROMPT)
+    const textLayer = chunkSet.textLayer ?? checkedTextLayer(await readSourceLayer(ctx.prisma, ctx.canvasId, chunkSet.sourceId))
+    const scan = textLayer === 'OCR'
+    let candidateCount = 0
+    const basePrompt = composeSystemPrompt(HARD_RULE_SUMMARY, ctx.skills, scan ? OCR_PROMPT : SYSTEM_PROMPT)
     const examplePrompt = basePrompt + '\n' + EVIDENCE_EXAMPLES
-    const canTryExamples = Math.ceil(chunks.length / batchSize) >= 5
+    const canTryExamples = !scan && Math.ceil(chunks.length / batchSize) >= 5
     let useExamples = false
     let exampleBatches = 0
     let lowHitBatches = 0
@@ -178,24 +193,29 @@ export const extractExecutor: NodeExecutor<ExtractParams> = {
       record.cachedTokens += result.usage.cachedTokens
       usageRecords.set(key, record)
 
-      const data = result.data as { claims?: RawClaim[] }
+      const data = result.data as { claims?: RawClaim[] } | null
+      if (!Array.isArray(data?.claims)) throw new Error('概念抽取的模型响应缺少 claims 数组。请检查模型是否支持结构化输出。')
+      candidateCount += data.claims.length
       const perChunk = new Map<number, number>()
 
-      for (const claim of data.claims ?? []) {
+      for (const claim of data.claims) {
+        if (!claim || !Number.isInteger(claim.chunk)) continue
         const chunk = batch[claim.chunk]
         if (!chunk) continue
 
         const used = perChunk.get(claim.chunk) ?? 0
         if (used >= maxClaimsPerChunk) continue
-        perChunk.set(claim.chunk, used + 1)
 
-        const quote = (claim.quote ?? '').trim()
-        const name = (claim.name ?? '').trim()
-        const definition = (claim.definition ?? '').trim()
+        if (!scan) perChunk.set(claim.chunk, used + 1)
+        const proposed = typeof claim.quote === 'string' ? claim.quote.trim() : ''
+        const quote = scan ? locateOcrQuote(chunk.text, proposed) ?? proposed : proposed
+        const name = typeof claim.name === 'string' ? claim.name.trim() : ''
+        const definition = typeof claim.definition === 'string' ? claim.definition.trim() : ''
         if (!name || !definition) continue
 
         // 三档判定（SG-SUP-010 §1.3）：extract 与 card 用同一个分类器
-        const classification = classifyClaim({ name, definition, quote, spanText: chunk.text })
+        const classification = classifyClaim({ name, definition, quote, spanText: chunk.text, textLayer })
+        if (scan && classification.verdict !== 'UNVERIFIED') perChunk.set(claim.chunk, used + 1)
 
         claims.push({
           id: `claim-${claims.length + 1}`,
@@ -216,9 +236,11 @@ export const extractExecutor: NodeExecutor<ExtractParams> = {
 
     const conceptClaims: ConceptClaims = conceptClaimsSchema.parse({
       sourceId: chunkSet.sourceId,
+      candidateCount,
       promptVersion: EXTRACT_PROMPT_VERSION,
       classifierVersion: CLASSIFIER_VERSION,
       claims: claims.map((claim) => ({
+        ...(scan ? { textLayer: 'OCR' } : {}),
         id: claim.id,
         name: claim.name,
         definition: claim.definition,

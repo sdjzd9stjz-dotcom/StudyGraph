@@ -79,9 +79,9 @@ export function ReviewSession({ items, apiBaseUrl, token }: { items: DueItem[]; 
 
   if (items.length === 0) {
     return (
-      <div data-testid="review-empty" style={{ padding: 24, border: '1px solid #e5e7eb', borderRadius: 8 }}>
-        <p style={{ color: '#6b7280' }}>今天没有到期的卡片。</p>
-        <Link href="/" style={{ color: '#2563eb', fontSize: 13 }}>
+      <div data-testid="review-empty" style={{ padding: 28, border: '1px solid var(--sg-border)', borderRadius: 'var(--sg-radius-dialog)', background: 'var(--sg-surface)', boxShadow: 'var(--sg-shadow-rest)' }}>
+        <p style={{ color: 'var(--sg-fg-muted)', margin: '0 0 10px', fontSize: 'var(--sg-text-lead)' }}>今天没有到期的卡片。</p>
+        <Link href="/" style={{ color: 'var(--sg-primary)', fontSize: 'var(--sg-text-body)', textDecoration: 'none' }}>
           返回首页
         </Link>
       </div>
@@ -90,8 +90,8 @@ export function ReviewSession({ items, apiBaseUrl, token }: { items: DueItem[]; 
 
   if (!current) {
     return (
-      <div data-testid="review-done" style={{ padding: 24, border: '1px solid #e5e7eb', borderRadius: 8 }}>
-        <h2 style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>今天复习完了</h2>
+      <div data-testid="review-done" style={{ padding: 28, border: '1px solid var(--sg-border)', borderRadius: 'var(--sg-radius-dialog)', background: 'var(--sg-surface)', boxShadow: 'var(--sg-shadow-rest)' }}>
+        <h2 style={{ fontSize: 'var(--sg-text-h2)', fontWeight: 700, margin: '0 0 8px', color: 'var(--sg-fg)' }}>今天复习完了</h2>
         <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 12 }}>共复习 {done.length} 张。</p>
         <ul style={{ listStyle: 'none', padding: 0, fontSize: 13, display: 'grid', gap: 6 }}>
           {done.map((entry, i) => (
@@ -115,7 +115,7 @@ export function ReviewSession({ items, apiBaseUrl, token }: { items: DueItem[]; 
   }
 
   return (
-    <div data-testid="review-card" style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 24 }}>
+    <div data-testid="review-card" style={{ border: '1px solid var(--sg-border)', borderRadius: 'var(--sg-radius-dialog)', padding: '28px 30px', background: 'var(--sg-surface)', boxShadow: 'var(--sg-shadow-rest)' }}>
       {/* 上一张的结果：学生要知道"我刚才那一下"被系统记成了什么 */}
       {lastResult && (
         <div
@@ -145,10 +145,16 @@ export function ReviewSession({ items, apiBaseUrl, token }: { items: DueItem[]; 
         <span style={{ fontSize: 12, color: '#9ca3af', marginLeft: 'auto' }}>{current.canvasTitle}</span>
       </div>
 
-      <h2 data-testid="review-name" style={{ fontSize: 22, fontWeight: 700, marginBottom: 10 }}>
+      <h2 data-testid="review-name" style={{ fontSize: 24, fontWeight: 700, margin: '0 0 12px', color: 'var(--sg-fg)', lineHeight: 1.35 }}>
         <MathText>{current.name}</MathText>
       </h2>
-      <p style={{ fontSize: 15, lineHeight: 1.7, color: '#374151', marginBottom: 24 }}><MathText>{current.definition}</MathText></p>
+      {/*
+        定义是这张卡的主体：给足行高与字号，并用一道左侧竖线和上面的元信息分开。
+        之前和元数据同色同字号，读起来像一行附带说明。
+      */}
+      <div style={{ borderLeft: '3px solid var(--sg-border)', paddingLeft: 16, marginBottom: 26 }}>
+        <p style={{ fontSize: 15, lineHeight: 1.85, color: 'var(--sg-fg-body)', margin: 0 }}><MathText>{current.definition}</MathText></p>
+      </div>
 
       {error && (
         <p data-testid="review-error" style={{ fontSize: 13, color: '#dc2626', marginBottom: 12 }}>

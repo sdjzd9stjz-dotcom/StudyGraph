@@ -47,7 +47,7 @@ export const sourceExecutor: NodeExecutor<SourceParams> = {
    */
   async prepareFingerprintParams(params) {
     const buffer = readFileSync(params.localPath)
-    return { ...params, contentSha256: sha256Of(buffer), byteSize: buffer.length }
+    return { ...params, ...(params.ocr ? { ocrVersion: 'all-pages-v1' } : {}), contentSha256: sha256Of(buffer), byteSize: buffer.length }
   },
 
   async run(ctx) {
@@ -90,7 +90,7 @@ export const sourceExecutor: NodeExecutor<SourceParams> = {
       ctx.objectStore,
       ctx.canvasId,
       source.id,
-      extraction.pages.map((page) => ({ page: page.page, region: page.region, text: page.text })),
+      extraction.pages.map((page) => ({ ...page, textLayer: extraction.textLayer ?? 'NATIVE' })),
     )
 
     // 原文也留一份，便于以后重解析

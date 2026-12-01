@@ -3,6 +3,8 @@ import type { Prisma } from '@prisma/client'
 import type { PrismaClient } from '../../../../packages/db/src/index.ts'
 import { defaultPortName, validateConnection } from '../../../../packages/contracts/src/index.ts'
 import type { SplitDetail, SplitReport } from '../../../../packages/contracts/src/split-report.ts'
+import type { ConceptClaims } from '../../../../packages/contracts/src/index.ts'
+import { replayOcrClaims } from '../spans/replay-ocr-claims.ts'
 import type { ClaimReason } from '../spans/claim-support.ts'
 import { nodeInputMissing } from '../lib/errors.ts'
 
@@ -13,11 +15,14 @@ const reasonLabels: Record<ClaimReason, string> = {
   DEFINITION_TOO_SHORT: '定义过短', BELOW_SIMILARITY: '定义与引文字面相似度不足',
   LENGTH_RATIO_OUT_OF_RANGE: '定义与引文长度比例超出范围', DEFINITION_EQUALS_NAME: '定义只有名称',
   UNSUPPORTED_DEFINITION: '定义缺少引文支撑',
+  OCR_TOPIC_NOT_FOUND: '切片和引文中缺少可辨认的主题词',
+  OCR_EXPLANATION_NOT_SUPPORTED: '除标题外，释义与引文缺少共同的内容依据',
+  OCR_FORMULA_REFERENCE_MISSING: '释义标注的公式编号未出现在所引原句中',
+  OCR_SOURCE_NOT_UNIQUE: '无法在原课件中唯一定位旧切片',
 }
-interface Claim { name?: unknown; status?: unknown; spanIds?: unknown; reasons?: unknown; definition?: unknown; quote?: unknown }
 interface Input { canvasId: string; extractNodeId: string }
 
-type SplitReader = Pick<Prisma.TransactionClient, 'node' | 'artifact'>
+type SplitReader = Pick<Prisma.TransactionClient, 'node' | 'artifact' | 'span'>
 
 async function planSplit(db: SplitReader, input: Input) {
   const extract = await db.node.findFirst({ where: { id: input.extractNodeId, canvasId: input.canvasId, type: 'EXTRACT' },
@@ -25,8 +30,9 @@ async function planSplit(db: SplitReader, input: Input) {
   if (!extract) throw nodeInputMissing('这个节点不是当前画布上的概念抽取节点')
   const artifact = await db.artifact.findFirst({ where: { nodeId: extract.id, kind: 'CONCEPT_CLAIMS' },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: { structured: true } })
-  const claims = (artifact?.structured as { conceptClaims?: { claims?: Claim[] } } | null)?.conceptClaims?.claims
-  if (!Array.isArray(claims)) throw nodeInputMissing('请先运行概念抽取，再查看拆分结果')
+  const saved = (artifact?.structured as { conceptClaims?: ConceptClaims } | null)?.conceptClaims
+  if (!Array.isArray(saved?.claims)) throw nodeInputMissing('请先运行概念抽取，再查看拆分结果')
+  const claims = await replayOcrClaims(db, input.canvasId, saved.sourceId, saved.claims)
   const cards = await db.node.findMany({ where: { canvasId: input.canvasId, type: 'CARD' }, select: { params: true } })
   const existing = new Set(cards.flatMap(card => {
     const name = (card.params as { conceptName?: unknown } | null)?.conceptName

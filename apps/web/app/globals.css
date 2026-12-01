@@ -4,6 +4,84 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+  设计令牌（用户 2026-11-30：「优化前端的审美，让整体看上去更美观和便于使用」）。
+
+  之前全站是散在各个 style={{}} 里的字面量：两套灰（slate #94a3b8 / gray #9ca3af）、
+  三种按钮圆角（6/7/8）、三档页面标题（26/22/15），所以"哪里都差不多、整体不统一"。
+  这里集中成一份：
+    · 中性色只用一套 slate 阶梯（灰阶不再混用 gray）
+    · 一个主色蓝，一个"学习/教程"辅色青
+    · 圆角只留 6 / 8 / 10 / 12 四档，按钮统一 8
+    · 阴影统一走 --sg-shadow-*，层级只有三档
+  新写的组件请直接用这些变量；老组件在改成组件时逐步替换，不做大爆炸式重写。
+*/
+:root {
+  /* 中性色（slate 阶梯，替代此前混用的 gray 系） */
+  --sg-fg: #0f172a;
+  --sg-fg-strong: #1e293b;
+  --sg-fg-body: #334155;
+  --sg-fg-muted: #64748b;
+  --sg-fg-subtle: #94a3b8;
+  --sg-border: #e2e8f0;
+  --sg-border-strong: #cbd5e1;
+  --sg-surface: #ffffff;
+  --sg-surface-sunken: #f8fafc;
+  --sg-surface-muted: #f1f5f9;
+
+  /* 主色（交互、链接、主按钮） */
+  --sg-primary: #2563eb;
+  --sg-primary-strong: #1d4ed8;
+  --sg-primary-soft: #eff6ff;
+  --sg-primary-border: #bfdbfe;
+
+  /* 辅色（教程/学习相关，替代此前孤立的青绿一整套） */
+  --sg-accent: #0f766e;
+  --sg-accent-soft: #f0fdfa;
+  --sg-accent-border: #99f6e4;
+
+  /* 语义色 */
+  --sg-success: #059669;
+  --sg-success-soft: #ecfdf5;
+  --sg-success-border: #a7f3d0;
+  --sg-warning: #b45309;
+  --sg-warning-soft: #fffbeb;
+  --sg-warning-border: #fde68a;
+  --sg-danger: #dc2626;
+  --sg-danger-soft: #fef2f2;
+  --sg-danger-border: #fecaca;
+
+  /* 圆角：按钮 8，卡片 10，弹窗 12，小标签 6 */
+  --sg-radius-sm: 6px;
+  --sg-radius: 8px;
+  --sg-radius-card: 10px;
+  --sg-radius-dialog: 12px;
+  --sg-radius-pill: 999px;
+
+  /* 阴影：静止 / 悬浮 / 浮层，只有三档 */
+  --sg-shadow-rest: 0 1px 3px rgba(15, 23, 42, 0.08);
+  --sg-shadow-hover: 0 6px 18px rgba(15, 23, 42, 0.13);
+  --sg-shadow-float: 0 16px 40px rgba(15, 23, 42, 0.18);
+
+  /* 字号：正文 13，元信息 12，小标签 11，页面标题 22，首页标题 26 */
+  --sg-text-xs: 11px;
+  --sg-text-meta: 12px;
+  --sg-text-body: 13px;
+  --sg-text-lead: 14px;
+  --sg-text-h3: 15px;
+  --sg-text-h2: 18px;
+  --sg-text-h1: 22px;
+
+  /* 间距基数 4 的倍数，页面留白 32 */
+  --sg-space-1: 4px;
+  --sg-space-2: 8px;
+  --sg-space-3: 12px;
+  --sg-space-4: 16px;
+  --sg-space-5: 20px;
+  --sg-space-6: 24px;
+  --sg-gutter: 32px;
+}
+
 /* 选中态要能压过组线的行内颜色，但保留虚线节奏以区分引用与依赖。 */
 .react-flow__edge.selected .react-flow__edge-path,
 .react-flow__edge:focus-visible .react-flow__edge-path {
@@ -18,6 +96,16 @@ body {
   height: 100%;
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  color: var(--sg-fg-body);
+  /* 中文字形在 13px 下容易糊，统一开启字形优化 */
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 全站统一的键盘焦点：不再各页面各写一种 */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--sg-primary);
+  outline-offset: 2px;
+  border-radius: var(--sg-radius-sm);
 }
 
 /*
@@ -31,11 +119,27 @@ body {
   }
 }
 
+/* 一次性提示的淡入，让"新出现的说明"不至于硬生生弹出来 */
+@keyframes sg-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-testid^='run-spinner-'] {
     animation: none;
     borderTopColor: rgba(255, 255, 255, 0.35);
     background: #fff;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -44,3 +148,86 @@ body {
 .sg-math-block { display: block; overflow-x: auto; overflow-y: hidden; padding: .15em 0; }
 .sg-math-block .katex-display { margin: .25em 0; }
 .sg-math-inline { display: inline-block; vertical-align: middle; overflow-x: auto; }
+
+/* 教程正文 */
+.guide-scope h2 { font-size: var(--sg-text-h2); margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--sg-border); }
+.guide-scope h3 { font-size: var(--sg-text-h3); margin: 20px 0 8px; }
+.guide-scope p { margin: 8px 0; }
+.guide-scope ul, .guide-scope ol { margin: 8px 0 8px 22px; padding: 0; }
+.guide-scope li { margin: 4px 0; }
+.guide-scope table { border-collapse: collapse; width: 100%; margin: 12px 0 16px; font-size: 12.5px; }
+.guide-scope th, .guide-scope td { border: 1px solid var(--sg-border-strong); padding: 6px 10px; text-align: left; vertical-align: top; }
+.guide-scope th { background: var(--sg-surface-muted); font-weight: 600; }
+.guide-scope code { font-family: Consolas, 'Courier New', monospace; background: var(--sg-surface-muted); padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+.guide-scope pre { background: var(--sg-surface-sunken); border: 1px solid var(--sg-border); border-radius: var(--sg-radius-sm); padding: 12px 14px; overflow-x: auto; }
+.guide-scope pre code { background: transparent; padding: 0; }
+.guide-scope blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid var(--sg-fg-subtle); background: var(--sg-surface-sunken); color: var(--sg-fg-muted); }
+.guide-scope hr { border: none; border-top: 1px solid var(--sg-border); margin: 22px 0; }
+.guide-scope .link { color: var(--sg-primary); }
+.guide-scope ul { list-style: disc; } .guide-scope ol { list-style: decimal; }
+
+/*
+  教程入口按钮。颜色从"孤立的青绿一整套"收成一个强调色变量，
+  形状与全站小按钮一致（圆角 6、12px、3px 7px）。
+*/
+.sg-guide-trigger {
+  display: inline-flex; align-items: center; justify-content: center; width: fit-content;
+  align-self: center; flex: none; gap: 4px;
+  border: 1px solid var(--sg-accent-border); border-radius: var(--sg-radius-sm);
+  background: var(--sg-accent-soft); color: var(--sg-accent);
+  font-family: inherit; font-size: var(--sg-text-meta); font-weight: 500;
+  line-height: 1.4; letter-spacing: normal; padding: 3px 7px; cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.sg-guide-trigger:hover { background: #ccfbf1; border-color: var(--sg-accent); }
+.sg-guide-trigger:focus-visible, .sg-guide-dialog :focus-visible { outline: 2px solid var(--sg-accent); outline-offset: 2px; }
+
+.sg-guide-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(620px, calc(100vw - 32px));
+  max-height: min(80vh, 720px); padding: 0;
+  border: 1px solid var(--sg-border); border-radius: var(--sg-radius-dialog);
+  background: var(--sg-surface); color: var(--sg-fg-body); box-shadow: var(--sg-shadow-float);
+}
+.sg-guide-dialog[open] { display: flex; flex-direction: column; }
+.sg-guide-dialog::backdrop { background: rgb(15 23 42 / 35%); }
+.sg-guide-dialog header, .sg-guide-dialog footer { display: flex; align-items: center; flex: none; gap: 12px; padding: 15px 20px; }
+.sg-guide-dialog header { justify-content: space-between; border-bottom: 1px solid var(--sg-border); }
+.sg-guide-dialog footer { justify-content: flex-end; border-top: 1px solid var(--sg-border); }
+.sg-guide-dialog small { font-size: var(--sg-text-meta); color: var(--sg-fg-muted); }
+.sg-guide-dialog h2 { margin: 0; font-size: 19px; font-weight: 650; color: var(--sg-fg); }
+.sg-guide-dialog button { padding: 5px 10px; border: 1px solid var(--sg-border-strong); border-radius: var(--sg-radius-sm); background: var(--sg-surface); font-size: var(--sg-text-body); cursor: pointer; }
+.sg-guide-dialog button:hover { background: var(--sg-surface-muted); }
+.sg-guide-dialog .sg-primary { background: var(--sg-primary); color: white; border-color: var(--sg-primary); }
+.sg-guide-dialog .sg-primary:hover { background: var(--sg-primary-strong); border-color: var(--sg-primary-strong); }
+.sg-guide-body { padding: 14px 20px; overflow: auto; overscroll-behavior: contain; font-size: var(--sg-text-lead); line-height: 1.7; }
+.sg-intro-text { margin: 0 0 12px; }
+.sg-guide-body details + details { border-top: 1px solid var(--sg-border); }
+.sg-guide-body summary { cursor: pointer; padding: 7px 2px; font-weight: 600; }
+.sg-guide-body details > div { overflow-x: auto; }
+
+/*
+  就地一次性提示（用户 2026-11-30：「没有对应地方的就做成第一次使用的一次性教程」）。
+  比教程弹窗轻：不打断、不遮罩，放一句"这里能做什么"，看过就记下不再出现。
+*/
+.sg-hint {
+  display: flex; align-items: flex-start; gap: 8px;
+  padding: 8px 10px; margin: 0;
+  border: 1px solid var(--sg-accent-border); border-radius: var(--sg-radius);
+  background: var(--sg-accent-soft); color: #115e59;
+  font-size: var(--sg-text-meta); line-height: 1.6;
+  animation: sg-fade-in 0.18s ease-out;
+}
+.sg-hint-icon { flex: none; font-size: 13px; line-height: 1.4; }
+.sg-hint-body { flex: 1; min-width: 0; }
+.sg-hint-actions { display: flex; gap: 6px; margin-top: 6px; }
+.sg-hint-actions button {
+  border: 1px solid var(--sg-accent-border); background: var(--sg-surface);
+  color: var(--sg-accent); border-radius: var(--sg-radius-sm);
+  font-size: var(--sg-text-meta); padding: 4px 9px; cursor: pointer;
+}
+.sg-hint-actions button:hover { background: #ccfbf1; }
+.sg-hint-close {
+  flex: none; border: none; background: transparent; color: var(--sg-fg-subtle);
+  cursor: pointer; font-size: 14px; line-height: 1; padding: 2px 4px;
+}
+.sg-hint-close:hover { color: var(--sg-fg-muted); }

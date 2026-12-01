@@ -406,15 +406,30 @@ export function registerCanvasRoutes(app: FastifyInstance, deps: CanvasRouteDeps
    * 这是分享工作流的基本礼节，也是规格里「分享时只授予 canvas:read + clone」的落点。
    */
   /**
-   * 一键整理：按依赖方向重排节点位置（用户 2026-11-21 要求）。
+   * 一键整理：把画布排成思维导图式的树形布局（用户 2026-11-30 要求）。
    *
    * 只改坐标，不改结构：不建节点、不连线、不执行、不动产物。
    * 所以它便宜到可以随手点，也**不会**让任何节点失效。
+   *
+   * 节点尺寸由前端传：SgNode 的宽高是**按产出内容自适应**的（232/276/320，
+   * 高最多 420），服务端不知道。不传就按 320×220 估 —— 宽卡片会被下一列压住。
+   * 尺寸只影响排布，不落库。
    */
   app.post('/v1/canvases/:id/layout', { preHandler: guard('CANVAS_WRITE') }, async (request) => {
     const auth = getAuth(request)
     const { id } = request.params as { id: string }
     await findCanvasForUser(prisma, id, auth.user.id)
+
+    const sizes = parse(
+      z
+        .object({
+          sizes: z
+            .record(z.string(), z.object({ width: z.number().positive(), height: z.number().positive() }))
+            .optional(),
+        })
+        .default({}),
+      request.body ?? {},
+    ).sizes ?? {}
 
     const [nodes, edges] = await Promise.all([
       prisma.node.findMany({
@@ -425,7 +440,13 @@ export function registerCanvasRoutes(app: FastifyInstance, deps: CanvasRouteDeps
     ])
 
     const positions = computeLayout(
-      nodes.map((node) => ({ id: node.id, x: node.posX, y: node.posY })),
+      nodes.map((node) => ({
+        id: node.id,
+        x: node.posX,
+        y: node.posY,
+        width: sizes[node.id]?.width,
+        height: sizes[node.id]?.height,
+      })),
       edges.map((edge) => ({ from: edge.fromNodeId, to: edge.toNodeId })),
     )
 

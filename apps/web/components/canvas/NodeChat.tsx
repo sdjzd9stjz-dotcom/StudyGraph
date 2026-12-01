@@ -1,5 +1,7 @@
 'use client'
 
+import { CanvasHint } from '../CanvasHint'
+import { GuideButton } from '../GuideHelp'
 import { ModelControls, useModelControls } from './CanvasAiConfig'
 
 import { MathText } from '../MathText'
@@ -106,17 +108,18 @@ export function NodeChat({
         right: 0,
         bottom: 0,
         width: 360,
-        background: '#fff',
-        borderLeft: '1px solid #e2e8f0',
+        background: 'var(--sg-surface)',
+        borderLeft: '1px solid var(--sg-border)',
         boxShadow: '-6px 0 18px rgba(15,23,42,0.06)',
         display: 'flex',
         flexDirection: 'column',
         zIndex: 20,
       }}
     >
-      <header style={{ padding: '10px 12px', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: 8 }}>
-        <div style={{ fontSize: 13, fontWeight: 600 }}><MathText>{nodeTitle || nodeType}</MathText></div>
-        <span style={{ fontSize: 10, color: '#94a3b8' }}>节点对话</span>
+      <header style={{ padding: '10px 12px', borderBottom: '1px solid var(--sg-border)', display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ fontSize: 'var(--sg-text-body)', fontWeight: 600, color: 'var(--sg-fg)', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><MathText>{nodeTitle || nodeType}</MathText></div>
+        <span style={{ fontSize: 'var(--sg-text-xs)', color: 'var(--sg-fg-subtle)', flex: 'none' }}>节点对话</span>
+        <GuideButton topic="chat" label="节点对话说明" compact />
         <button
           type="button"
           data-testid="close-node-chat"
@@ -129,12 +132,11 @@ export function NodeChat({
 
       <div style={{ flex: 1, overflowY: 'auto', padding: '10px 12px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10, alignContent: 'start' }}>
         {turns.length === 0 && (
-          <p style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.7 }}>
-            就这个节点里的内容提问。比如：
-            <br />· 这条定义的关键在哪？
-            <br />· 这几步之间有没有跳跃？
-            <br />· 帮我把这段整理成卡片上的一句话。
-          </p>
+          <CanvasHint id="node-chat-intro" guideTopic="chat" guideLabel="节点对话说明">
+            就这个节点里的内容提问。比如「这条定义的关键在哪？」「这几步之间有没有跳跃？」
+            <br />
+            对话会作为这条链的上下文传给下游节点。
+          </CanvasHint>
         )}
         {error && <p role="alert">{error} <button onClick={() => setAttempt(n => n+1)}>重新读取</button></p>}
         {busy && <ThinkingBubble thinking={thinking} />}

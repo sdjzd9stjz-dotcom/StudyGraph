@@ -1,5 +1,7 @@
 'use client'
 
+import { CanvasHint } from './CanvasHint'
+import { GuideButton } from './GuideHelp'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 
@@ -107,11 +109,19 @@ export function SourceUploader({ canvasId, apiBaseUrl, token }: { canvasId: stri
       >
         {busy ? (ocr ? '识别中…' : '上传中…') : '上传课件'}
       </button>
+      <GuideButton topic="upload" label="上传说明" />
       {message && (
-        <span data-testid="upload-message" style={{ fontSize: 12, color: message.startsWith('上传失败') ? '#dc2626' : '#059669' }}>
+        <span data-testid="upload-message" style={{ fontSize: 'var(--sg-text-meta)', color: message.startsWith('上传失败') ? 'var(--sg-danger)' : 'var(--sg-success)' }}>
           {message}
         </span>
       )}
+      {/*
+        上传后的下一步没人会自己想到：传完课件不等于建卡，得连到「切片」再跑下去。
+        手册里写在第 4 章，但用户传完文件就停在原地 —— 这里补一句，看过一次就不再出现。
+      */}
+      <CanvasHint id="upload-next-step" guideTopic="upload" guideLabel="上传说明">
+        上传只是第一步：把「课件」连到「切片」再连「概念抽取」，依次点 ▶ 才会出现知识卡。
+      </CanvasHint>
     </span>
   )
 }

@@ -1,4 +1,4 @@
-import { NODE_TYPES, defaultPortName, isNodeType, validateConnection } from '../../../../packages/contracts/src/index.ts'
+import { NODE_TYPES, defaultPortName, estimateCardSize, isNodeType, validateConnection } from '../../../../packages/contracts/src/index.ts'
 import type { NodeType } from '../../../../packages/contracts/src/index.ts'
 import type { PrismaClient } from '../../../../packages/db/src/index.ts'
 import { summarizeArtifact } from '../domain/artifact-text.ts'
@@ -337,15 +337,31 @@ export async function executeCanvasTool(
     }
 
     case 'arrange_nodes': {
+      /**
+       * 与"点整理成图"按钮走同一套规则（用户 2026-11-30）。
+       *
+       * 之前这里只查坐标，尺寸全按 320×220 兜底 —— 窄卡片会被排得过稀，
+       * 同一张图"让 AI 整理"和"点按钮整理"结果不一样。
+       * 现在按产出摘要估算，与 SgNode 的渲染规则同源（contracts/card-size.ts）。
+       */
       const [nodes, edges] = await Promise.all([
         deps.prisma.node.findMany({
           where: { canvasId: deps.canvasId },
-          select: { id: true, posX: true, posY: true },
+          select: {
+            id: true,
+            posX: true,
+            posY: true,
+            artifacts: { orderBy: { createdAt: 'desc' }, take: 1, select: { kind: true, structured: true } },
+          },
         }),
         deps.prisma.edge.findMany({ where: { canvasId: deps.canvasId }, select: { fromNodeId: true, toNodeId: true } }),
       ])
       const positions = computeLayout(
-        nodes.map((node) => ({ id: node.id, x: node.posX, y: node.posY })),
+        nodes.map((node) => {
+          const artifact = node.artifacts[0]
+          const size = estimateCardSize(artifact ? summarizeArtifact(artifact.kind, artifact.structured) : null)
+          return { id: node.id, x: node.posX, y: node.posY, width: size.width, height: size.height }
+        }),
         edges.map((edge) => ({ from: edge.fromNodeId, to: edge.toNodeId })),
       )
       await deps.prisma.$transaction(

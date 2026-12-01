@@ -1,5 +1,6 @@
 'use client'
 
+import { GuideButton } from './GuideHelp'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -247,36 +248,56 @@ export function CanvasList({
           position: 'sticky',
           top: 0,
           zIndex: 20,
-          background: '#fff',
-          borderBottom: '1px solid #e2e8f0',
-          padding: '14px 32px',
+          background: 'var(--sg-surface)',
+          borderBottom: '1px solid var(--sg-border)',
+          padding: '16px var(--sg-gutter) 14px',
         }}
       >
         <div style={{ maxWidth: 900, margin: '0 auto' }}>
-          <h1 style={{ fontSize: 26, fontWeight: 700, margin: '0 0 2px' }}>StudyGraph</h1>
-          <p style={{ color: '#6b7280', fontSize: 13, margin: '0 0 12px' }}>节点式 AI 学习工作流</p>
+          {/*
+            首页是门面（用户 2026-11-30：「优化前端的审美」）。
+            之前七个入口平铺成一行、全是同一种蓝色链接，看不出主次。
+            现在分三层：标题 → 主操作（新建）→ 次级导航（一行小字，统一弱化）。
+          */}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10 }}>
+            <h1 style={{ fontSize: 26, fontWeight: 700, margin: 0, color: 'var(--sg-fg)', letterSpacing: '-0.01em' }}>StudyGraph</h1>
+            <p style={{ color: 'var(--sg-fg-muted)', fontSize: 'var(--sg-text-body)', margin: 0 }}>节点式 AI 学习工作流</p>
+          </div>
 
-          <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
               data-testid="create-canvas"
               onClick={() => void openCreate()}
-              style={{ border: 'none', background: '#2563eb', color: '#fff', borderRadius: 8, padding: '7px 16px', fontSize: 13, cursor: 'pointer' }}
+              style={{
+                border: 'none',
+                background: 'var(--sg-primary)',
+                color: '#fff',
+                borderRadius: 'var(--sg-radius)',
+                padding: '7px 16px',
+                fontSize: 'var(--sg-text-body)',
+                fontWeight: 600,
+                cursor: 'pointer',
+                boxShadow: '0 1px 2px rgba(37,99,235,0.32)',
+              }}
             >
               新建画布
             </button>
-            <span style={{ color: '#9ca3af', fontSize: 13 }}>共 {canvases.length} 张画布</span>
-            <Link
-              href="/review"
-              data-testid="review-entry"
-              style={{ color: (dueTotal ?? 0) > 0 ? '#2563eb' : '#9ca3af', fontSize: 13, marginLeft: 'auto' }}
-            >
-              今日到期 {dueTotal}
-            </Link>
-            <Link href="/problems" style={{ color: '#2563eb', fontSize: 13 }}>题库</Link>
-            <Link href="/analytics" style={{ color: '#2563eb', fontSize: 13 }}>错题看板</Link>
-            <Link href="/settings" style={{ color: '#2563eb', fontSize: 13 }}>模型供应商</Link>
-            <Link href="/guide" data-testid="guide-entry" style={{ color: '#0f766e', fontSize: 13, fontWeight: 600 }}>使用教程</Link>
+            <span style={{ color: 'var(--sg-fg-subtle)', fontSize: 'var(--sg-text-meta)' }}>共 {canvases.length} 张画布</span>
+            <nav style={{ display: 'flex', gap: 14, alignItems: 'center', marginLeft: 'auto' }}>
+              <Link
+                href="/review"
+                data-testid="review-entry"
+                style={{ color: (dueTotal ?? 0) > 0 ? 'var(--sg-primary)' : 'var(--sg-fg-subtle)', fontSize: 'var(--sg-text-body)', fontWeight: (dueTotal ?? 0) > 0 ? 600 : 400, textDecoration: 'none' }}
+              >
+                今日到期 {dueTotal}
+              </Link>
+              <Link href="/problems" style={{ color: 'var(--sg-fg-muted)', fontSize: 'var(--sg-text-body)', textDecoration: 'none' }}>题库</Link>
+              <Link href="/analytics" style={{ color: 'var(--sg-fg-muted)', fontSize: 'var(--sg-text-body)', textDecoration: 'none' }}>错题看板</Link>
+              <Link href="/settings" style={{ color: 'var(--sg-fg-muted)', fontSize: 'var(--sg-text-body)', textDecoration: 'none' }}>模型供应商</Link>
+              <GuideButton topic="home" label="画布列表说明" compact />
+              <Link href="/guide" data-testid="guide-entry" style={{ color: 'var(--sg-accent)', fontSize: 'var(--sg-text-body)', fontWeight: 600, textDecoration: 'none' }}>使用教程</Link>
+            </nav>
           </div>
         </div>
       </header>
@@ -384,6 +405,7 @@ export function CanvasList({
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.4)', display: 'grid', placeItems: 'center', zIndex: 200 }}>
           <div data-testid="create-canvas-dialog" style={{ background: '#fff', borderRadius: 12, padding: 22, width: 420, boxShadow: '0 20px 50px rgba(15,23,42,0.25)' }}>
             <h2 style={{ fontSize: 17, fontWeight: 700, marginTop: 0 }}>新建画布</h2>
+            <GuideButton topic="model" label="画布模型说明" />
             <label style={{ display: 'block', fontSize: 12, color: '#475569', marginBottom: 4 }}>画布名称</label>
             <input
               autoFocus

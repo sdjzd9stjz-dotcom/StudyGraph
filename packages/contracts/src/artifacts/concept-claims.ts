@@ -5,14 +5,15 @@ import { z } from 'zod'
  *
  * 三档状态（SG-SUP-010 §1.3）：
  * - `VERIFIED`：引文逐字可查 **且** 定义与引文逐字相同
- * - `PENDING_REVIEW`：引文逐字可查，但定义是人的转述 → 等人工复核
+ * - `PENDING_REVIEW`：引文逐字可查的转述或扫描件抽取结果 → 等人工复核
  * - `UNVERIFIED`：引文查不到 / 无引文 / 没有谓词 → 不产卡
  *
- * 后两者都必须有至少一个 spanId：待审的**唯一**合法性来源就是"引文查得到"，
+ * 前两者都必须有至少一个 spanId：待审的**唯一**合法性来源就是"引文查得到"，
  * 允许无引用的待审，会让它比 VERIFIED 更危险（看起来像审核过）。
  */
 export const conceptClaimSchema = z
   .object({
+    textLayer: z.literal('OCR').optional(),
     name: z.string().min(1),
     definition: z.string().min(1),
     quote: z.string().optional(),
@@ -47,6 +48,7 @@ export type ConceptClaim = z.infer<typeof conceptClaimSchema>
 export const conceptClaimsSchema = z.object({
   sourceId: z.string().min(1),
   claims: z.array(conceptClaimSchema),
+  candidateCount: z.number().int().nonnegative().optional(),
   /** 这一批是谁判的（SG-SUP-012 §2.4），便于区分新旧规则 */
   promptVersion: z.string().optional(),
   classifierVersion: z.string().optional(),

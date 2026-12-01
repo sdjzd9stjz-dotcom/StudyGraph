@@ -14,7 +14,7 @@
  */
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+import { extname } from 'node:path'
 
 import {
   MIN_RESIDUAL_CHARS,
@@ -41,7 +41,7 @@ export function computeClassifierVersion(source: string, thresholds: Record<stri
 }
 
 export const CLASSIFIER_VERSION = computeClassifierVersion(
-  readFileSync(fileURLToPath(import.meta.url), 'utf8'),
+  readFileSync(new URL(import.meta.url), 'utf8') + readFileSync(new URL(`./ocr-quote${extname(import.meta.url)}`, import.meta.url), 'utf8'),
   CLASSIFIER_RULES,
 )
 
@@ -59,6 +59,10 @@ export type ClaimReason =
   | 'LENGTH_RATIO_OUT_OF_RANGE'
   | 'DEFINITION_EQUALS_NAME'
   | 'UNSUPPORTED_DEFINITION'
+  | 'OCR_TOPIC_NOT_FOUND'
+  | 'OCR_EXPLANATION_NOT_SUPPORTED'
+  | 'OCR_FORMULA_REFERENCE_MISSING'
+  | 'OCR_SOURCE_NOT_UNIQUE'
 
 export interface ClaimClassification {
   readonly verdict: ClaimVerdict
@@ -95,6 +99,38 @@ function bigrams(text: string): Set<string> {
   return set
 }
 
+/** 中文课件的知识点标题常把两个术语并列，或在术语后补“的参数表示”等说明。 */
+function compoundTopicInPassage(name: string, passage: string): boolean {
+  const subject = name.split('的', 1)[0] ?? ''
+  const topics = subject.split(/[与和、及]/u).map(normalizeForCompare).filter(Boolean)
+  if (!topics.length || (topics.length === 1 && !name.includes('的') && normalizeForCompare(name).length < 6)) return false
+  return topics.every(topic => {
+    if (passage.includes(topic)) return true
+    // 取主语开头锚定主题，避免靠“的性质”“的位置关系”等通用后缀匹配另一门学科。
+    const prefix = Array.from(topic).slice(0, 4)
+    if (prefix.length < 3 || !prefix.every(c => /^\p{Script=Han}$/u.test(c))) return false
+    return prefix.some((_, index) => {
+      const pattern = prefix.map((c, i) => i === index ? '\\p{Script=Han}' : c).join('')
+      return new RegExp(pattern, 'u').test(passage)
+    })
+  })
+}
+
+function sharedPairs(first: Set<string>, second: Set<string>, exclude?: Set<string>): number {
+  let count = 0
+  for (const pair of first) if (second.has(pair) && !exclude?.has(pair)) count++
+  return count
+}
+
+/** 核对释义主动标注的公式编号，避免用同一页的另一条公式充当引文。 */
+function missingFormulaReference(definition: string, quote: string): boolean {
+  const format = (text: string) => text.normalize('NFKC').replace(/\s/gu, '')
+  const cited = format(quote)
+  const refs = format(definition).matchAll(/(?:式|方程组?)\((\d+(?:\.\d+)+)\)|\((\d+(?:\.\d+)+)\)式/gu)
+  for (const ref of refs) if (!cited.includes(`(${ref[1] ?? ref[2]})`)) return true
+  return false
+}
+
 /** 纯机械、可复现、无模型参与——不许用"模型说等价"当判据 */
 export function bigramJaccard(a: string, b: string): number {
   const X = bigrams(a)
@@ -110,6 +146,7 @@ export function classifyClaim(input: {
   definition: string
   quote?: string | undefined
   spanText: string
+  textLayer?: 'OCR' | 'NATIVE' | undefined
 }): ClaimClassification {
   const name = (input.name ?? '').trim()
   const definition = (input.definition ?? '').trim()
@@ -127,6 +164,42 @@ export function classifyClaim(input: {
 
   if (definition.length === 0) {
     return { verdict: 'UNVERIFIED', reasons: ['EMPTY_DEFINITION'], similarity, lengthRatio }
+  }
+
+  if (input.textLayer === 'OCR') {
+    // 数学教材常用性质、条件或公式说明概念；待复核卡允许转述和省略主语。
+    const term = normalizeForCompare(name)
+    const rest = (s: string) => normalizeForCompare(s).split(term).join('')
+    const evidence = rest(quote), explanation = rest(definition)
+    const cited = bigrams(evidence), described = bigrams(explanation)
+    const overlap = sharedPairs(cited, described)
+    const heading = /^(?:目录|习题(?:目录)?|练习题)\s*[:：]?/u.test(quote) ||
+      /^(?:[§$]\s*|第\s*\d+\s*[章节]|\d+[.．]\s*\d+)[^\n。；;！？!?]*(?:…|\.{2,})\s*\d*$/u.test(quote) ||
+      /^(?:[§$]\s*\d+|第\s*\d+\s*[章节]|\d+[.．]\s*\d+)[^\n。；;！？!?=<>≤≥]{0,48}$/u.test(quote)
+    if (!term || !explanation) reasons.push('DEFINITION_EQUALS_NAME')
+    if (evidence.length < 4 || explanation.length < 4 || heading) reasons.push('RESIDUAL_TOO_SHORT')
+    const passage = normalizeForCompare(input.spanText)
+    const inSpan = passage.includes(term)
+    // 简短术语本身可能被识错一个字。只在引文与解释还有独立依据时送审。
+    const nearTerm = !inSpan && term.length >= 3 && term.length <= 32 && overlap >= 3 && /^\p{Script=Han}+$/u.test(term) &&
+      [...term].some((_, i) => new RegExp(term.slice(0, i) + '\\p{Script=Han}' + term.slice(i + 1), 'u').test(normalizeForCompare(quote)))
+    if (missingFormulaReference(definition, quote)) {
+      return { verdict: 'UNVERIFIED', reasons: [...reasons, 'OCR_FORMULA_REFERENCE_MISSING'], similarity, lengthRatio }
+    }
+    if (inSpan || nearTerm) {
+      if (overlap < 2) reasons.push('OCR_EXPLANATION_NOT_SUPPORTED')
+    } else {
+      const titlePairs = bigrams(term)
+      const equivalentTerms = (s: string) => s.replace(/当且仅当|充分必要条件/gu, '充要条件')
+      const quotePairs = bigrams(equivalentTerms(quote))
+      if (!compoundTopicInPassage(name, passage) || sharedPairs(titlePairs, quotePairs) < 2) {
+        reasons.push('OCR_TOPIC_NOT_FOUND')
+      }
+      if (sharedPairs(quotePairs, bigrams(equivalentTerms(definition)), titlePairs) < 2) {
+        reasons.push('OCR_EXPLANATION_NOT_SUPPORTED')
+      }
+    }
+    return { verdict: reasons.length ? 'UNVERIFIED' : 'PENDING_REVIEW', reasons, similarity, lengthRatio }
   }
 
   // 结构条件：名称要在定义里，且**谓词必须来自名称之外**

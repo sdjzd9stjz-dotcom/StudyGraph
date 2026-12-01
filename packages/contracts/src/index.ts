@@ -24,3 +24,6 @@ export { canonicalJson, computeFingerprint, promptVersionOf } from './fingerprin
 export type { FingerprintInput } from './fingerprint.ts'
 
 export * from './artifacts/index.ts'
+
+// 卡片尺寸估算：SgNode 渲染、前端整理、服务端/AI 整理三处共用
+export { NODE_WIDTHS, NODE_OUTPUT_MAX_HEIGHT, NODE_OUTPUT_MIN_HEIGHT, estimateCardSize } from './card-size.ts'

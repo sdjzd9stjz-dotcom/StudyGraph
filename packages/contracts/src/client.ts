@@ -13,6 +13,9 @@
 export { REQUIRED_CAPABILITY, MODEL_TASK_KEYS, TASK_TYPE_KEYS, TASK_LABELS, isTaskType } from './task-capabilities.ts'
 export { GROUP_LINK_TARGETS, GROUP_LINK_HINT, canLinkGroupTo } from './group-links.ts'
 
+// 卡片尺寸估算：SgNode 渲染与排版共用同一套规则
+export { NODE_WIDTHS, NODE_OUTPUT_MAX_HEIGHT, NODE_OUTPUT_MIN_HEIGHT, estimateCardSize } from './card-size.ts'
+
 export { NODE_TYPES, NODE_BATCH, isNodeType } from './node-types.ts'
 export type { NodeType } from './node-types.ts'
 

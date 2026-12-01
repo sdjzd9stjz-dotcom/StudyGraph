@@ -1,3 +1,4 @@
+import { GuideButton } from '../../components/GuideHelp'
 import Link from 'next/link'
 
 import { BackLink } from '../../components/BackLink'
@@ -36,14 +37,15 @@ export default async function AnalyticsPage() {
   const max = Math.max(1, ...stats.distribution.map((item) => item.count))
 
   return (
-    <main style={{ padding: 32, maxWidth: 820, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+    <main style={{ padding: 'var(--sg-gutter)', maxWidth: 820, margin: '0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
         <BackLink label="错题看板" />
-        <h1 style={{ fontSize: 22, fontWeight: 700 }}>错题看板</h1>
-        <span style={{ fontSize: 12, color: '#9ca3af' }}>最近 {stats.range}</span>
+        <h1 style={{ fontSize: 'var(--sg-text-h1)', fontWeight: 700, margin: 0, color: 'var(--sg-fg)' }}>错题看板</h1>
+        <GuideButton topic="analytics" label="错因说明" />
+        <span style={{ fontSize: 'var(--sg-text-meta)', color: 'var(--sg-fg-subtle)' }}>最近 {stats.range}</span>
       </div>
 
-      <p style={{ fontSize: 13, color: '#6b7280', marginBottom: 20 }}>
+      <p style={{ fontSize: 'var(--sg-text-body)', color: 'var(--sg-fg-muted)', margin: '0 0 var(--sg-space-5)', maxWidth: 640 }}>
         错因来自每道题的选项绑定：答错时选中哪个选项，就暴露了哪一类误解。
       </p>
 

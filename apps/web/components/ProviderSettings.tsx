@@ -1,5 +1,6 @@
 'use client'
 
+import { GuideButton } from './GuideHelp'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
@@ -189,6 +190,7 @@ export function ProviderSettings({ data, apiBaseUrl, token }: { data: ProvidersP
         >
           {showAdd ? '收起' : '＋ 添加自定义 OpenAI 兼容端点'}
         </button>
+        <GuideButton topic="endpoint" label="自定义端点说明" compact />
         {showAdd && (
           <div data-testid="add-custom-form" style={{ marginTop: 10, border: '1px solid #e5e7eb', borderRadius: 8, padding: 12, display: 'grid', gap: 8 }}>
             <input placeholder="名称，例如 校园网关" value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} style={inputStyle} />
@@ -510,6 +512,7 @@ function TaskPreferences({
   return (
     <section data-testid="task-preferences" style={{ border: '1px solid #e5e7eb', borderRadius: 8, padding: 16 }}>
       <h2 style={{ fontSize: 15, fontWeight: 600, marginBottom: 4 }}>各任务用哪个模型</h2>
+      <GuideButton topic="tasks" label="任务模型与缓存说明" />
       <p style={{ fontSize: 12, color: '#6b7280', marginBottom: 12 }}>
         这里配置需要模型的任务。课件切片和按概念拆卡在本机完成。
       </p>

@@ -9,6 +9,7 @@ import type { ObjectStore } from './object-store.ts'
  * region 让正文与备注页各自独立成基准（SpanRegion）。
  */
 export interface StoredPageText {
+  readonly textLayer?: 'OCR' | 'NATIVE'
   readonly page: number
   readonly region: 'PAGE' | 'SLIDE' | 'NOTES'
   readonly text: string

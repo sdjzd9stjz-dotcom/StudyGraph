@@ -1,5 +1,7 @@
 'use client'
 
+import { CanvasHint } from '../CanvasHint'
+import { GuideButton } from '../GuideHelp'
 import { ModelControls, useModelControls } from './CanvasAiConfig'
 
 import { MathText } from '../MathText'
@@ -137,11 +139,15 @@ export function AssistantBar({canvasId, apiBaseUrl, token, onApplied, flushRef}:
           style={{ maxHeight: 300, overflowY: 'auto', padding: '10px 14px', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 10 }}
         >
           {thread.length === 0 && (
-            <div style={{ fontSize: 12, color: '#94a3b8', lineHeight: 1.7 }}>
-              直接说要做什么，我用工具改画布（建节点、连线、改提示词）—— 但**不会替你运行节点**。
+            /*
+              空对话＝第一次用。之前这段说明是常驻死文案，用过几次以后还是天天占着视线。
+              改成一次性提示：说过一次就收起来，把位置让给输入框。
+            */
+            <CanvasHint id="assistant-intro" guideTopic="assistant" guideLabel="画布助手说明">
+              直接说要做什么，我用工具改画布（建节点、连线、改提示词）—— 但<b>不会替你运行节点</b>。
               <br />
               例如：「把课件做成知识卡并出题」「把抽取节点的提示词改得更严格」「这个画布现在到哪一步了？」
-            </div>
+            </CanvasHint>
           )}
 
           {thread.map((turn) => (
@@ -188,6 +194,7 @@ export function AssistantBar({canvasId, apiBaseUrl, token, onApplied, flushRef}:
         >
           {open ? '▾' : '▸'} {thread.length > 0 ? `对话 ${thread.length}` : ''}
         </button>
+          <GuideButton topic="assistant" label="画布助手说明" compact />
         <input
           data-testid="assistant-input"
           value={input}

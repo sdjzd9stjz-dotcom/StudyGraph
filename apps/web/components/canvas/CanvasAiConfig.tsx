@@ -1,5 +1,6 @@
 'use client'
 
+import { GuideButton } from '../GuideHelp'
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { reasoningLevels } from '../../../../packages/contracts/src/reasoning'
@@ -93,6 +94,7 @@ export function ModelControls({ task, scope, label }: { task: string; scope: str
     <summary style={{ cursor: 'pointer', overflowWrap: 'anywhere', padding: '4px 0' }}>{label} · {model ?? '读取中'}{model && ` · ${text}`}{error && ' · 设置异常'}</summary>
     {expanded && <div style={{ display: 'grid', gap: 8, padding: '5px 2px 8px', maxWidth: 440 }}>
       {error && <div role="alert">{error} <button type="button" onClick={reload}>重新读取</button></div>}
+      <GuideButton topic="model" label="模型与推理强度说明" />
       <label style={fieldStyle}>画布模型 · {TASK_LABELS[task]}
         <select aria-label={`${label}选择`} disabled={!settings || Boolean(error)} style={{ minWidth: 0, width: '100%' }} value={own ? key(own.credentialId, own.modelId) : ''} onChange={e => {
           const pair = e.target.value ? JSON.parse(e.target.value) as [string, string] : null

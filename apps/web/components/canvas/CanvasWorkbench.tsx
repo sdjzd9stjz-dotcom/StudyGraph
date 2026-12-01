@@ -1,10 +1,12 @@
 'use client'
 
+import { GuideButton } from '../GuideHelp'
 import { MathText } from '../MathText'
 
 import {
   Background,
   BackgroundVariant,
+  MarkerType,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
@@ -47,8 +49,32 @@ import { orderByDependency } from '../../lib/run-order'
 import { ConnectDraftContext } from './connect-draft'
 import { selectionForContextMenu, toggleSelection } from '../../lib/selection'
 import { usePrompt } from '../ui/PromptDialog'
+import { CanvasHint } from '../CanvasHint'
 
 const nodeTypes = { sg: SgNode, sgGroup: SgGroupNode }
+
+/**
+ * 画布工具条按钮的统一样式（用户 2026-11-30：「优化前端的审美」）。
+ *
+ * 之前「整理」「打包」「撤销」「重做」四处各自内联一份，圆角、字号、阴影都略有差别，
+ * 挨着放就能看出不齐。收成一份后，只在一个地方调。
+ */
+const TOOL_BUTTON: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: 4,
+  border: '1px solid var(--sg-border-strong)',
+  background: 'var(--sg-surface)',
+  color: 'var(--sg-fg-body)',
+  borderRadius: 'var(--sg-radius)',
+  padding: '5px 11px',
+  fontSize: 'var(--sg-text-meta)',
+  fontWeight: 500,
+  lineHeight: 1.5,
+  cursor: 'pointer',
+  boxShadow: 'var(--sg-shadow-rest)',
+  transition: 'background .12s, border-color .12s, box-shadow .12s',
+}
 
 /**
  * 组的节点 id 前缀。
@@ -503,7 +529,7 @@ function Inner({
    */
   const shiftDown = useRef<{ nodeId: string; selectedIds: string[] } | null>(null)
   const RIGHT_DRAG_THRESHOLD = 4
-  const { screenToFlowPosition, getViewport } = useReactFlow()
+  const { screenToFlowPosition, getViewport, fitView } = useReactFlow()
   const updateNodeInternals = useUpdateNodeInternals()
   /**
    * 分组框要跟着画布缩放/平移走。
@@ -808,10 +834,27 @@ function Inner({
    *
    * 只改位置：不建不删、不连线、不执行，也不改任何节点状态。
    */
+  /**
+   * 一键整理：排成思维导图式的树形布局（用户 2026-11-30 要求）。
+   *
+   * 尺寸要一起发过去：节点宽高是按产出内容自适应的，
+   * 服务端不知道，只能按默认值估 —— 宽卡片就会被下一列压住。
+   * 尺寸优先取 React Flow 量到的 `measured`，没有就估一个。
+   */
   const arrangeNodes = useCallback(async () => {
+    const sizes: Record<string, { width: number; height: number }> = {}
+    for (const node of nodes) {
+      const measured = node.measured
+      sizes[node.id] = {
+        width: measured?.width ?? (node.width as number | undefined) ?? 232,
+        height: measured?.height ?? (node.height as number | undefined) ?? 168,
+      }
+    }
+
     const response = await fetch(`${apiBaseUrl}/v1/canvases/${canvasId}/layout`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ sizes }),
     })
     const body = (await response.json().catch(() => null)) as
       | { moved?: number; positions?: Record<string, { x: number; y: number }>; error?: { message?: string } }
@@ -827,8 +870,13 @@ function Inner({
         return pos ? { ...node, position: { x: pos.x, y: pos.y } } : node
       }),
     )
+    // 排完把视野框到内容上：否则用户看到的是"节点全跑出屏幕了"
+    window.requestAnimationFrame(() => {
+      const ids = Object.keys(positions)
+      if (ids.length > 0) void fitView({ nodes: ids.map((nodeId) => ({ id: nodeId })), padding: 0.15, duration: 320 })
+    })
     notify(`已整理 ${body?.moved ?? Object.keys(positions).length} 个节点`)
-  }, [apiBaseUrl, canvasId, notify, setNodes, token])
+  }, [apiBaseUrl, canvasId, fitView, notify, nodes, setNodes, token])
 
   /**
    * 导出讲义 PDF。
@@ -1566,29 +1614,50 @@ function Inner({
             浮动在画布左上角 —— 它是"看完图之后想让它更清楚"时才点的动作，
             放进菜单里反而找不到。
           */}
-          <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 5, display: 'flex', gap: 6 }}>
+          <div style={{ position: 'absolute', top: 12, left: 12, zIndex: 5, display: 'flex', alignItems: 'center', gap: 6 }}>
+            {/*
+              新手第一次进画布：告诉他这三个按钮是什么。
+              手册里有完整章节，但没人会先读手册再动手 —— 在这里说一句最省事。
+              外面套一层定宽容器：flex 行里不限制宽度会被拉成一条横贯画布的长条。
+            */}
+            <div style={{ maxWidth: 320, flex: 'none' }}>
+              <CanvasHint id="canvas-toolbar" guideTopic="canvas" guideLabel="画布操作">
+                <b>整理成图</b>会把节点按依赖排成思维导图的形状；<b>打包</b>把选中的多个节点收成一个组。右键空白处可以新建节点。
+              </CanvasHint>
+            </div>
+            <GuideButton topic="canvas" label="画布操作" />
             {(['undo','redo'] as const).map(mode => {
               const action = mode === 'undo' ? '撤销' : '重做', label = edgeEditor.history?.[mode]
               const text = edgeEditor.pending ? '正在处理画布编辑' : label ? `${action}：${label}` : edgeEditor.history ? `暂无可${action}的操作` : action
-              return <button key={mode} type="button" data-testid={`canvas-${mode}`} disabled={edgeEditor.pending || (!!edgeEditor.history && !label)} aria-label={text} title={`${text} (${mode === 'undo' ? 'Ctrl+Z' : 'Ctrl+Shift+Z / Ctrl+Y'})`} onClick={() => void edgeEditor.edit(mode)}>{mode === 'undo' ? '↶' : '↷'}</button>
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  data-testid={`canvas-${mode}`}
+                  disabled={edgeEditor.pending || (!!edgeEditor.history && !label)}
+                  aria-label={text}
+                  title={`${text} (${mode === 'undo' ? 'Ctrl+Z' : 'Ctrl+Shift+Z / Ctrl+Y'})`}
+                  onClick={() => void edgeEditor.edit(mode)}
+                  style={{
+                    ...TOOL_BUTTON,
+                    padding: '5px 9px',
+                    fontSize: 14,
+                    opacity: edgeEditor.pending || (!!edgeEditor.history && !label) ? 0.4 : 1,
+                    cursor: edgeEditor.pending || (!!edgeEditor.history && !label) ? 'not-allowed' : 'pointer',
+                  }}
+                >
+                  {mode === 'undo' ? '↶' : '↷'}
+                </button>
+              )
             })}
             <button
               type="button"
               data-testid="arrange-nodes"
-              title="按依赖方向重排节点位置（不改结构、不执行）"
+              title="按依赖关系重排成思维导图式的树形结构（不改结构、不执行）"
               onClick={() => void arrangeNodes()}
-              style={{
-                border: '1px solid #cbd5e1',
-                background: '#fff',
-                color: '#334155',
-                borderRadius: 8,
-                padding: '6px 12px',
-                fontSize: 12,
-                cursor: 'pointer',
-                boxShadow: '0 1px 3px rgba(15,23,42,0.08)',
-              }}
+              style={TOOL_BUTTON}
             >
-              ▦ 整理
+              ⌗ 整理成图
             </button>
             {/*
               打包成组的不依赖右键菜单的入口（用户 2026-11-24 报「点了打包依旧不行」）。
@@ -1601,16 +1670,7 @@ function Inner({
               title="把选中的节点打包成组（也可以右键 → 打包）"
               disabled={selectedNodeIds.length < 2}
               onClick={() => packGroup(selectedNodeIds)}
-              style={{
-                border: '1px solid #cbd5e1',
-                background: selectedNodeIds.length >= 2 ? '#fff' : '#f8fafc',
-                color: selectedNodeIds.length >= 2 ? '#334155' : '#cbd5e1',
-                borderRadius: 8,
-                padding: '6px 12px',
-                fontSize: 12,
-                cursor: selectedNodeIds.length >= 2 ? 'pointer' : 'not-allowed',
-                boxShadow: '0 1px 3px rgba(15,23,42,0.08)',
-              }}
+              style={{ ...TOOL_BUTTON, opacity: selectedNodeIds.length >= 2 ? 1 : 0.5, cursor: selectedNodeIds.length >= 2 ? 'pointer' : 'not-allowed' }}
             >
               ▣ 打包{selectedNodeIds.length >= 2 ? ` ${selectedNodeIds.length} 个` : ''}
             </button>
@@ -1730,6 +1790,20 @@ function Inner({
               setSearch({ x: native.clientX, y: native.clientY, flowX: flow.x, flowY: flow.y, origin, allowed, reason })
             }}
             fitView
+            /**
+             * 连线样式（用户 2026-11-30：「我希望做到可以让整体看上去像思维导图」）。
+             *
+             * 思维导图的观感由三件事撑起来，缺一件就会退回"流程图画布"：
+             *   1. **光滑曲线**（不是折线直角）—— 从父节点分叉出去要像树枝
+             *   2. **箭头**—— 一眼看出上下游方向，不必去读节点内容
+             *   3. 淡一点的颜色 + 细一点 —— 连线是背景，节点才是主角
+             * 组引用线在 groupLinkEdges 里单独指定了虚线，这里不覆盖它。
+             */
+            defaultEdgeOptions={{
+              type: 'smoothstep',
+              style: { stroke: '#94a3b8', strokeWidth: 1.4 },
+              markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: '#94a3b8' },
+            }}
             minZoom={0.25}
             maxZoom={2}
             proOptions={{ hideAttribution: true }}
@@ -1970,10 +2044,37 @@ function Inner({
           {nodes.length === 0 && (
             <div
               data-testid="empty-canvas-hint"
-              style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', color: '#94a3b8', gap: 6 }}
+              style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none', gap: 14 }}
             >
-              <div style={{ fontSize: 15, color: '#64748b' }}>空白画布</div>
-              <div style={{ fontSize: 12 }}>在空白处右键新建节点，或用下面的 AI 说一句「把课件做成知识卡」</div>
+              {/*
+                空画布是新手真正会卡住的第一处（用户 2026-11-30：「没有对应地方的就做成
+                第一次使用的一次性教程」）。之前只有一行灰字，看不出"下一步做什么"。
+                这里给三条路径，每条都是真能走通的第一步。
+              */}
+              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--sg-fg-muted)' }}>这块画布还是空的</div>
+              <div style={{ display: 'flex', gap: 10, pointerEvents: 'auto' }}>
+                {[
+                  { icon: '↑', title: '上传一份课件', text: '右上角「上传课件」，PDF / PPTX 都行' },
+                  { icon: '⊕', title: '手动加一个节点', text: '在空白处双击，或右键选类型' },
+                  { icon: '✦', title: '让 AI 帮你铺', text: '在下面对话框说「把课件做成知识卡」' },
+                ].map(step => (
+                  <div
+                    key={step.title}
+                    style={{
+                      width: 186,
+                      padding: '12px 14px',
+                      background: 'var(--sg-surface)',
+                      border: '1px solid var(--sg-border)',
+                      borderRadius: 'var(--sg-radius-card)',
+                      boxShadow: 'var(--sg-shadow-rest)',
+                    }}
+                  >
+                    <div style={{ fontSize: 15, color: 'var(--sg-primary)', marginBottom: 4 }} aria-hidden>{step.icon}</div>
+                    <div style={{ fontSize: 'var(--sg-text-body)', fontWeight: 600, color: 'var(--sg-fg-strong)' }}>{step.title}</div>
+                    <div style={{ fontSize: 'var(--sg-text-meta)', color: 'var(--sg-fg-subtle)', marginTop: 3, lineHeight: 1.6 }}>{step.text}</div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -2065,6 +2166,7 @@ function Inner({
                 padding: 4,
               }}
             >
+              <GuideButton topic="groups" label="分组说明" />
               {item(isCollapsed ? '展开这一组' : '收起这一组', () => toggleGroup(group), { testId: 'group-menu-toggle' })}
               {!isCollapsed && item('仅整理本组成员', () => void arrangeGroup(group), {testId:'group-menu-arrange'})}
               {/*

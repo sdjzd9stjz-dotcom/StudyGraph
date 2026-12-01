@@ -1,5 +1,6 @@
 'use client'
 
+import { GuideButton } from '../GuideHelp'
 import { useState } from 'react'
 
 import type { NodeType } from '../../../../packages/contracts/src/client'
@@ -36,11 +37,11 @@ export function Sidebar({
   return (
     <aside
       data-testid="canvas-sidebar"
-      style={{ width: 216, borderRight: '1px solid #e2e8f0', background: '#fbfcfe', overflowY: 'auto', padding: '10px 10px 24px' }}
+      style={{ width: 216, borderRight: '1px solid var(--sg-border)', background: 'var(--sg-surface-sunken)', overflowY: 'auto', padding: '12px 10px 24px' }}
     >
-      <SectionTitle>技能</SectionTitle>
+      <SectionTitle>技能 <GuideButton topic="skills" label="技能说明" compact /></SectionTitle>
       <div style={{ display: 'grid', gap: 5, marginBottom: 16 }}>
-        {skills.length === 0 && <div style={{ fontSize: 11, color: '#94a3b8' }}>还没有技能</div>}
+        {skills.length === 0 && <div style={{ fontSize: 'var(--sg-text-xs)', color: 'var(--sg-fg-subtle)', lineHeight: 1.6 }}>还没有技能。技能是一段可复用的写作要求，拖到节点上就生效。</div>}
         {skills.map((skill) => (
           <div
             key={skill.id}
@@ -66,7 +67,7 @@ export function Sidebar({
         ))}
       </div>
 
-      <SectionTitle>节点</SectionTitle>
+      <SectionTitle>节点 <GuideButton topic="nodes" label="节点速查" compact /></SectionTitle>
       <div style={{ display: 'grid', gap: 5 }}>
         {PRIMARY_NODES.map((node) => (
           <button

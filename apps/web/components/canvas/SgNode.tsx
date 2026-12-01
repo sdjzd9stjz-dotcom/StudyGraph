@@ -1,5 +1,6 @@
 'use client'
 
+import { GuideButton } from '../GuideHelp'
 import { nodeModelTask } from '../../../../packages/contracts/src/reasoning'
 import { ModelControls } from './CanvasAiConfig'
 
@@ -9,7 +10,7 @@ import { Handle, Position } from '@xyflow/react'
 import type { NodeProps } from '@xyflow/react'
 import { useRef, useState } from 'react'
 
-import { NODE_PORTS, validateConnection } from '../../../../packages/contracts/src/client'
+import { NODE_PORTS, estimateCardSize, validateConnection } from '../../../../packages/contracts/src/client'
 import type { NodeType } from '../../../../packages/contracts/src/client'
 import { ADVANCED_NODES, PRIMARY_NODES, PROMPT_FIELD, nodeColor, nodeHint, paramFieldsFor } from '../../lib/canvas-meta'
 import type { ParamField } from '../../lib/canvas-meta'
@@ -110,15 +111,16 @@ export function SgNode({ id, data, selected }: NodeProps) {
    *   · 行数多 → 先加宽（最多 320，再宽就横跨半屏），再加高（最多 420）
    * 超过上限才滚动 —— 极长产物不可能无限撑开，否则画布没法看。
    */
+  /**
+   * 尺寸规则已抽到 contracts/card-size.ts（用户 2026-11-30）。
+   *
+   * 原本这条 232/276/320 + min(420,…) 的规则只活在这里，于是"点整理"和"让 AI 整理"
+   * 只能各自抄一份，抄出来的数对不上，同一张图排成两种松紧。现在三处共用一份。
+   */
   const summary = d.outputSummary ?? ''
-  const lines = summary.length === 0 ? [] : summary.split('\n')
-  const longest = lines.reduce((max, line) => Math.max(max, line.length), 0)
-  // 每行约 15 个汉字宽；长行给更宽的卡片，短行保持紧凑
-  const nodeWidth = lines.length === 0 ? 232 : longest > 34 ? 320 : longest > 22 ? 276 : 232
-  // 232 宽时一行约 15 字，宽卡片约 21 字 —— 换行后行数会变多，粗略换算
-  const charsPerLine = Math.round(nodeWidth / 15)
-  const wrappedLines = lines.reduce((total, line) => total + Math.max(1, Math.ceil(line.length / charsPerLine)), 0)
-  const outputMaxHeight = Math.min(420, Math.max(120, wrappedLines * 19 + 18))
+  const cardSize = estimateCardSize(summary)
+  const nodeWidth = cardSize.width
+  const outputMaxHeight = cardSize.height - 76
   const compatible = d.connectHighlight === 'compatible'
   const incompatible = d.connectHighlight === 'incompatible'
 
@@ -453,8 +455,9 @@ export function SgNode({ id, data, selected }: NodeProps) {
           background: '#f8fafc',
         }}
       >
-        <div style={{ padding: '7px 9px', maxHeight: 292, overflowY: 'auto' }}>
-            {task && <ModelControls task={task} scope={`run:${id}`} label="运行模型" />}
+        <div style={{ padding: '7px 9px', maxHeight: fields.length > 0 ? 292 : 126, overflowY: 'auto' }}>
+          <GuideButton topic={`node-${d.nodeType}`} label={`${d.label}使用说明`} compact />
+          {task && <ModelControls task={task} scope={`run:${id}`} label="运行模型" />}
           {/* ① 参数：这六个节点处理的是某一道具体的题，原文没法从上游拿 */}
           {fields.length > 0 && (
             <div style={{ marginBottom: 8 }}>

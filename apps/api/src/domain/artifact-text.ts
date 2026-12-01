@@ -8,6 +8,7 @@
  * 输出约定：纯文本、按行组织，客户端用等宽/多行方式渲染成"带解释的卡片"。
  */
 
+import { isLegacyOcrRejection } from '../spans/replay-ocr-claims.ts'
 import { splitMath } from '../../../../packages/contracts/src/math-text.ts'
 
 const MAX_LINES = 14
@@ -95,7 +96,8 @@ export function summarizeArtifact(kind: string, structured: unknown): string {
       lines.push(`📄 ${str(doc.filename) || '课件'}`)
       lines.push(`共 ${num(doc.pageCount) ?? 0} 页 · ${num(doc.spanCount) ?? 0} 个可引用片段`)
       if (str(data.textLayer) === 'OCR') {
-        lines.push('⚠ 文字来自 OCR 识别，不是原文，引用前请核对')
+        const skipped = num((data.ocr as Record<string, unknown> | undefined)?.skippedPages)
+        lines.push(skipped && skipped > 0 ? `⚠ 旧版 OCR 有 ${skipped} 页未识别。请重新运行课件、切片和概念。` : '文字来自 OCR 识别，引用可按页核对。')
       }
       break
     }
@@ -115,7 +117,15 @@ export function summarizeArtifact(kind: string, structured: unknown): string {
 
     case 'CONCEPT_CLAIMS': {
       const claims = asArray((data.conceptClaims as Record<string, unknown>)?.claims)
-      lines.push(`🔍 抽出 ${claims.length} 条概念`)
+      const pending = claims.filter(c => (c as Record<string, unknown>)?.status === 'PENDING_REVIEW').length
+      const blocked = claims.filter(c => (c as Record<string, unknown>)?.status === 'UNVERIFIED').length
+      const count = num((data.conceptClaims as Record<string, unknown> | undefined)?.candidateCount)
+      const historical = claims.some(isLegacyOcrRejection)
+      lines.push(`🔍 ${historical ? '上次抽取判定可建卡' : '可建卡'} ${claims.length - blocked} 条` + (claims.length ? `（待复核 ${pending} · 未通过 ${blocked}）` : ''))
+      if (historical) lines.push('旧版曾按完整标题匹配。查看拆分明细或再次拆卡，可用原候选在本地重新核对。')
+      if (count === 0) lines.push('模型在本次切片中未返回候选。请核对正文是否覆盖提示词限定的章节。')
+      else if (!claims.length && count) lines.push(`模型返回 ${count} 条候选，未保存为概念。请检查名称、定义、片段编号及每片条数限制。`)
+      else if (count !== null && count > claims.length) lines.push(`另有 ${count - claims.length} 条候选缺少可用字段或超出每片条数限制。`)
       for (const claim of claims.slice(0, 8)) {
         const record = claim as Record<string, unknown>
         lines.push(`• ${clip(str(record.name), 40)}${str(record.definition) ? `：${clip(str(record.definition), 70)}` : ''}`)

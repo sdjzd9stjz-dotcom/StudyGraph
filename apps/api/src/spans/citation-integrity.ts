@@ -83,6 +83,7 @@ export async function checkConceptCitations(deps: IntegrityDeps, canvasFilter?: 
         definition: concept.definition,
         quote: citation.quote ?? undefined,
         spanText: span.text,
+        textLayer: pages.find(page => page.page === span.page && page.region === span.region)?.textLayer,
       })
       // 分级巡检（SG-SUP-011 §3.2）：人工认可过的只看引文，自动 VERIFIED 要过完整 T1
       const verdict = assessIntegrity(

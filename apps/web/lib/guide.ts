@@ -58,7 +58,10 @@ export function guideToHtml(markdown: string): string {
     escapeHtml(text)
       .replace(/`([^`]+)`/g, '<code>$1</code>')
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<span class="link">$1</span>')
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_all, label: string, target: string) => {
+        const chapter = /^#(\d+)-/.exec(target)
+        return chapter ? `<a class="link" href="#guide-chapter-${chapter[1]}">${label}</a>` : `<span class="link">${label}</span>`
+      })
 
   const lines = markdown.replace(/\r\n/g, '\n').split('\n')
   const out: string[] = []
@@ -130,7 +133,9 @@ export function guideToHtml(markdown: string): string {
       closeTable()
       // 内嵌教程从 h1 开始会太大，整体降一级
       const level = Math.min(6, heading[1]!.length + 1)
-      out.push(`<h${level}>${inline(heading[2]!)}</h${level}>`)
+      const chapter = heading[1] === '##' && /^(\d+)\. /.exec(heading[2]!)
+      const id = chapter ? ` id="guide-chapter-${chapter[1]}"` : ''
+      out.push(`<h${level}${id}>${inline(heading[2]!)}</h${level}>`)
       continue
     }
 
@@ -159,7 +164,17 @@ export function guideToHtml(markdown: string): string {
     const quote = /^>\s?(.*)$/.exec(line)
     if (quote) {
       closeList()
-      out.push(`<blockquote>${inline(quote[1]!)}</blockquote>`)
+      /**
+       * 连续多行引用合并成一个 blockquote（用户 2026-11-30 反馈教程页引言中间断层）。
+       * 之前一行一块，渲染出来是几个独立灰块，中间还插着外边距 ——
+       * Markdown 里它们是同一段话，视觉上也该是一块。
+       */
+      const quoteLines: string[] = [quote[1]!]
+      while (i + 1 < lines.length && /^>\s?(.*)$/.test(lines[i + 1]!)) {
+        quoteLines.push(/^>\s?(.*)$/.exec(lines[i + 1]!)![1]!)
+        i += 1
+      }
+      out.push(`<blockquote>${quoteLines.map((text) => (text.trim() ? `<p>${inline(text)}</p>` : '')).join('')}</blockquote>`)
       continue
     }
 

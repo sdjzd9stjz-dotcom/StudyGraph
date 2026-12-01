@@ -79,7 +79,7 @@ test('抽取先探测短提示，按上游读数选择或停止长前缀，始�
   async function requests(hits: (number | null)[]) {
     const prompts: string[] = []
     const chunks = hits.map((_, i) => ({ text: '批次内容' + i, pageStart: i + 1, spanIds: ['s' + i] }))
-    const ctx = { params: { batchSize: 1 }, inputs: { chunkSet: { sourceId: 'qa', chunks } }, skills: [], user,
+    const ctx = { params: { batchSize: 1 }, inputs: { chunkSet: { sourceId: 'qa', textLayer: 'NATIVE', chunks } }, skills: [], user,
       llm: { complete: async (r: LLMCompleteRequest) => {
         const index = prompts.length, hit = hits[index]!
         assert.ok(r.messages.at(-1)!.content.endsWith(chunks[index]!.text))

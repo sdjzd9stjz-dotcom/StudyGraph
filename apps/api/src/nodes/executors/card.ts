@@ -1,4 +1,6 @@
 import { classifyClaim, matchesStoredSpan } from '../../spans/claim-support.ts'
+import { replayOcrClaims } from '../../spans/replay-ocr-claims.ts'
+import { readSourceLayer } from '../../storage/source-layer.ts'
 import { readPageTexts } from '../../storage/page-text.ts'
 import type { ConceptClaims } from '../../../../../packages/contracts/src/index.ts'
 import type { NodeExecutor } from '../contract.ts'
@@ -41,7 +43,7 @@ export async function cardCacheIsCurrent(prisma: PrismaClient, nodeId: string, c
 export const cardExecutor: NodeExecutor = {
   type: 'CARD',
   artifactKind: 'CONCEPT_CARD',
-  promptVersion: 'extractive-card-v4',
+  promptVersion: 'extractive-card-ocr-v6',
   inputs: { type: 'object', properties: { conceptClaims: { type: 'object' } }, required: ['conceptClaims'] },
   outputs: { type: 'object', properties: { cards: { type: 'object' } }, required: ['cards'] },
 
@@ -74,7 +76,9 @@ export const cardExecutor: NodeExecutor = {
 
     const pages = await readPageTexts(ctx.objectStore, ctx.canvasId, conceptClaims.sourceId)
     if (!pages) throw new Error('无法读取引用原文')
-    for (const claim of claims) {
+    const legacyLayer = pages.some(page => !page.textLayer)
+      ? (await readSourceLayer(ctx.prisma, ctx.canvasId, conceptClaims.sourceId)).textLayer : undefined
+    for (const claim of await replayOcrClaims(ctx.prisma, ctx.canvasId, conceptClaims.sourceId, claims)) {
       // 只跳过 UNVERIFIED；PENDING_REVIEW 也建卡（引文可查，只是定义待人复核）
       if (claim.status === 'UNVERIFIED' || claim.spanIds.length === 0) {
         skipped.push({ name: claim.name, reason: `UNVERIFIED(${(claim.reasons ?? []).join(',') || '无原因'})` })
@@ -86,7 +90,8 @@ export const cardExecutor: NodeExecutor = {
       })
       // 用同一个分类器复核：card 不信任上游的状态，自己再判一次
       const classification = span && matchesStoredSpan(span, pages)
-        ? classifyClaim({ name: claim.name, definition: claim.definition, quote: claim.quote, spanText: span.text })
+        ? classifyClaim({ name: claim.name, definition: claim.definition, quote: claim.quote, spanText: span.text,
+            textLayer: pages.find(p => p.page === span.page && (p.region ?? 'PAGE') === span.region)?.textLayer ?? legacyLayer })
         : { verdict: 'UNVERIFIED' as const }
       if (!span || classification.verdict === 'UNVERIFIED') {
         skipped.push({ name: claim.name, reason: '引文、原文或定义不匹配' })

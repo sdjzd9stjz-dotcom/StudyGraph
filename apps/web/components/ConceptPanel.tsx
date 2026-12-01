@@ -1,5 +1,7 @@
 'use client'
 
+import { CanvasHint } from './CanvasHint'
+import { GuideButton } from './GuideHelp'
 import { MathText } from './MathText'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -180,6 +182,7 @@ export function ConceptPanel({ canvasId, apiBaseUrl, token, initialConcepts }: C
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 8 }}>
           <h2 style={{ fontSize: 15, fontWeight: 700 }}>概念卡</h2>
+          <GuideButton topic="concepts" label="概念复核说明" compact />
           <span data-testid="concept-count" style={{ fontSize: 12, color: '#6b7280' }}>
             共 {concepts.length} 张
           </span>
@@ -215,6 +218,20 @@ export function ConceptPanel({ canvasId, apiBaseUrl, token, initialConcepts }: C
             刷新
           </button>
         </div>
+
+        {/*
+          「出题前需要在这里确认」是这条链最容易断的一处：
+          抽完概念的人不知道要回来点确认，出题时只看到"没有通过复核的概念"。
+          手册里有整节说明，但人不会主动去翻 —— 第一次进到这里先说一句。
+        */}
+        {concepts.length > 0 && (
+          <div style={{ marginBottom: 10 }}>
+            <CanvasHint id="concept-review" guideTopic="concepts" guideLabel="概念复核说明">
+              出题只用<b>已确认</b>的概念。抽完概念后在这里逐条确认（或点「全部确认」），
+              后面出题才不会报"没有通过复核的概念"。
+            </CanvasHint>
+          </div>
+        )}
 
         {/* 确认/拒绝的错误显示在列表上方：抽屉里的提示只有点开引用才看得到 */}
         {error && !openSpanId && (

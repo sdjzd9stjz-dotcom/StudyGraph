@@ -1,5 +1,6 @@
 'use client'
 
+import { GuideButton } from '../GuideHelp'
 import { useEffect, useRef, useState } from 'react'
 import { MathText } from '../MathText'
 import type { SplitDetail, SplitReport } from '../../../../packages/contracts/src/split-report'
@@ -17,6 +18,7 @@ export function SplitReportDialog({ view, onClose }: { view: SplitReportView; on
     style={{ maxWidth: 680, width: '85vw', maxHeight: '75vh', border: '1px solid #cbd5e1', borderRadius: 10, padding: 20 }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
       <h2 id="split-report-title" style={{ fontSize: 18 }}>{view.preview ? '当前拆分明细' : '本次拆分结果'}</h2>
+      <GuideButton topic="split" label="拆分结果说明" compact />
       <button type="button" onClick={() => dialog.current?.close()}>关闭</button>
     </div>
     <p>抽取 {report.total} 条 · {view.preview ? '可新建' : '新建'} {report.newNodes} 张 · 已有同名卡 {report.existing} 条 · 本批同名 {report.repeated} 条 · 未满足建卡条件 {report.blocked} 条</p>

@@ -4,6 +4,8 @@ import type { NodeExecutor } from '../contract.ts'
 import { ZERO_USAGE } from '../contract.ts'
 import { nodeInputMissing } from '../../lib/errors.ts'
 
+import { checkedTextLayer } from '../../storage/source-layer.ts'
+
 interface ChunkParams {
   /** 每片最多包含的 Unicode 码点数；不同原文片段分别切分，便于回查出处。 */
   maxChars?: number
@@ -35,7 +37,7 @@ export function splitSpanText(text: string, maxChars: number): string[] {
 export const chunkExecutor: NodeExecutor<ChunkParams> = {
   type: 'CHUNK',
   artifactKind: 'CHUNKS',
-  promptVersion: 'chunk-unicode-v2',
+  promptVersion: 'chunk-ocr-source-v3',
   inputs: { type: 'object', properties: { sourceDoc: { type: 'object' } }, required: ['sourceDoc'] },
   outputs: { type: 'object', properties: { chunkSet: { type: 'object' } }, required: ['chunkSet'] },
 
@@ -43,6 +45,7 @@ export const chunkExecutor: NodeExecutor<ChunkParams> = {
     const sourceDoc = ctx.inputs.sourceDoc as SourceDoc | undefined
     if (!sourceDoc?.sourceId) throw nodeInputMissing('chunk 节点缺少上游 sourceDoc')
 
+    const textLayer = checkedTextLayer(ctx.inputs)
     const maxChars = ctx.params.maxChars ?? 800
 
     const spans = await ctx.prisma.span.findMany({
@@ -84,7 +87,7 @@ export const chunkExecutor: NodeExecutor<ChunkParams> = {
       }
     }
 
-    const chunkSet: ChunkSet = chunkSetSchema.parse({ sourceId: sourceDoc.sourceId, chunks })
+    const chunkSet: ChunkSet = chunkSetSchema.parse({ sourceId: sourceDoc.sourceId, chunks, textLayer })
 
     return { outputs: { chunkSet }, usage: ZERO_USAGE }
   },

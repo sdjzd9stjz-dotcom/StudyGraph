@@ -1,3 +1,4 @@
+import { ReplayIntro } from '../../components/GuideHelp'
 import Link from 'next/link'
 
 import { BackLink } from '../../components/BackLink'
@@ -18,16 +19,17 @@ export default function GuidePage() {
   const html = guideToHtml(markdown)
 
   return (
-    <main style={{ padding: '24px 32px 48px', maxWidth: 900, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
-        <h1 style={{ fontSize: 22, fontWeight: 700 }}>使用教程</h1>
+    <main style={{ padding: '24px var(--sg-gutter) 48px', maxWidth: 900, margin: '0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
         <BackLink label="使用教程" testId="guide-home" />
-        <Link href="/settings" style={{ color: '#2563eb', fontSize: 13 }}>
+        <h1 style={{ fontSize: 'var(--sg-text-h1)', fontWeight: 700, margin: 0, color: 'var(--sg-fg)' }}>使用教程</h1>
+        <ReplayIntro />
+        <Link href="/settings" style={{ color: 'var(--sg-fg-muted)', fontSize: 'var(--sg-text-body)', marginLeft: 'auto', textDecoration: 'none' }}>
           模型供应商
         </Link>
       </div>
 
-      <p style={{ fontSize: 13, color: '#6b7280', marginBottom: 18 }}>
+      <p style={{ fontSize: 'var(--sg-text-body)', color: 'var(--sg-fg-muted)', margin: '0 0 var(--sg-space-5)', maxWidth: 640 }}>
         这页就是随软件附带的《使用说明书》，跟着做一遍就能把课件变成知识卡、能复习、能刷题。
       </p>
 
@@ -41,28 +43,11 @@ export default function GuidePage() {
       )}
 
       <article
+        className="guide-scope"
         data-testid="guide-content"
         style={{ fontSize: 13.5, lineHeight: 1.85, color: '#1f2937' }}
-        dangerouslySetInnerHTML={{ __html: `<style>${GUIDE_CSS}</style>${html}` }}
+        dangerouslySetInnerHTML={{ __html: html }}
       />
     </main>
   )
 }
-
-/** 教程正文样式。写在这里而不是 globals.css：只影响这一页。 */
-const GUIDE_CSS = `
-.guide-scope h2 { font-size: 18px; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
-.guide-scope h3 { font-size: 15px; margin: 20px 0 8px; }
-.guide-scope p { margin: 8px 0; }
-.guide-scope ul, .guide-scope ol { margin: 8px 0 8px 22px; padding: 0; }
-.guide-scope li { margin: 4px 0; }
-.guide-scope table { border-collapse: collapse; width: 100%; margin: 12px 0 16px; font-size: 12.5px; }
-.guide-scope th, .guide-scope td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; vertical-align: top; }
-.guide-scope th { background: #f1f5f9; font-weight: 600; }
-.guide-scope code { font-family: Consolas, 'Courier New', monospace; background: #f1f5f9; padding: 1px 4px; border-radius: 3px; font-size: 12px; }
-.guide-scope pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px 14px; overflow-x: auto; }
-.guide-scope pre code { background: transparent; padding: 0; }
-.guide-scope blockquote { margin: 12px 0; padding: 8px 14px; border-left: 3px solid #94a3b8; background: #f8fafc; color: #475569; }
-.guide-scope hr { border: none; border-top: 1px solid #e2e8f0; margin: 22px 0; }
-.guide-scope .link { color: #2563eb; }
-`

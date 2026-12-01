@@ -1,3 +1,4 @@
+import { GuideButton } from '../../components/GuideHelp'
 import Link from 'next/link'
 import { ReadSection } from '../../components/ReadSection'
 
@@ -21,18 +22,19 @@ export default async function ProblemsPage({ searchParams }: { searchParams: { c
   const problems = canvasId ? await fetchProblems(canvasId) : []
 
   return (
-    <main style={{ padding: 32, maxWidth: 900, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 8 }}>
+    <main style={{ padding: 'var(--sg-gutter)', maxWidth: 900, margin: '0 auto' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
         <BackLink label="题库" />
-        <h1 style={{ fontSize: 22, fontWeight: 700 }}>题库</h1>
-        {canvasId && <span style={{ fontSize: 12, color: '#9ca3af' }}>{problems.length} 道题</span>}
+        <h1 style={{ fontSize: 'var(--sg-text-h1)', fontWeight: 700, margin: 0, color: 'var(--sg-fg)' }}>题库</h1>
+        <GuideButton topic="problems" label="质检与组卷说明" />
+        {canvasId && <span style={{ fontSize: 'var(--sg-text-meta)', color: 'var(--sg-fg-subtle)' }}>{problems.length} 道题</span>}
         <Link href="/analytics" style={{ color: '#2563eb', fontSize: 13, marginLeft: 'auto' }}>
           错题看板
         </Link>
       </div>
 
       {canvases.length === 0 ? (
-        <div data-testid="no-canvas" style={{ border: '1px dashed #d1d5db', borderRadius: 8, padding: 24, color: '#9ca3af', fontSize: 13 }}>
+        <div data-testid="no-canvas" style={{ border: '1px dashed var(--sg-border-strong)', borderRadius: 'var(--sg-radius-card)', padding: 24, color: 'var(--sg-fg-subtle)', fontSize: 'var(--sg-text-body)', background: 'var(--sg-surface)' }}>
           还没有画布。先回首页建一张，再在画布上跑出题节点。
         </div>
       ) : (
